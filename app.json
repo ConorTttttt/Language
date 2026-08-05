@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "VocabEngine",
+    "slug": "vocab-engine",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0d0d12"
+    },
+    "android": {
+      "package": "com.vocabengine.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#7c6cfc"
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.vocabengine.app",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow VocabEngine to use speech recognition to check your Spanish pronunciation.",
+        "NSMicrophoneUsageDescription": "Allow VocabEngine to use the microphone for speaking exercises."
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-asset",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow VocabEngine to use the microphone for speaking exercises.",
+          "speechRecognitionPermission": "Allow VocabEngine to use speech recognition to check your Spanish pronunciation.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ]
+    ],
+    "scheme": "vocabengine",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ebd9b767-4606-4064-b7df-052f949d463e"
+      }
+    },
+    "owner": "santigie"
+  }
+}

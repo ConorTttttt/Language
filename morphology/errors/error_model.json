@@ -1,0 +1,29 @@
+{
+  "object_type": "processing_error_database",
+  "errors": [
+    {
+      "error_id": "err_overt_pronoun_reliance",
+      "name": "Overt pronoun reliance",
+      "symptom": "Learner cannot identify the subject or person when no subject pronoun is present, defaulting to third person singular.",
+      "interventions": ["remove_subject_pronouns", "increase_person_contrast_items"]
+    },
+    {
+      "error_id": "err_lexical_time_dependence",
+      "name": "Lexical time dependence",
+      "symptom": "Learner determines time reference from adverbs such as ayer or ahora rather than from tense morphology, and fails when no adverb is present.",
+      "interventions": ["remove_temporal_adverbs", "increase_tense_contrast_items"]
+    },
+    {
+      "error_id": "err_stress_confusion",
+      "name": "Stress placement confusion",
+      "symptom": "Learner confuses present and preterite forms that differ only by stress placement, such as hablo and habló, in audio input.",
+      "interventions": ["increase_audio_contrast_items", "slow_audio_rate"]
+    },
+    {
+      "error_id": "err_present_future_confusion",
+      "name": "Present and future time reference confusion",
+      "symptom": "Learner reads ir a plus infinitive as a present-tense event, choosing a present time reference because the verb ir itself is inflected in the present and no future tense ending is visible.",
+      "interventions": ["increase_tense_contrast_items", "remove_temporal_adverbs"]
+    }
+  ]
+}

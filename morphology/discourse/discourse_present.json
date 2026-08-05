@@ -1,0 +1,108 @@
+{
+  "object_type": "discourse_database",
+  "feature_id": "feat_3sg_present",
+  "items": [
+    {
+      "discourse_id": "disc_pres_01",
+      "feature_id": "feat_3sg_present",
+      "level": "beginner",
+      "sentences": [
+        "Trabajo en el centro.",
+        "Come en la oficina.",
+        "Volvemos juntos."
+      ],
+      "questions": [
+        {
+          "question": "Who eats at the office?",
+          "options": ["Someone else", "I do", "All of us"],
+          "answer": "Someone else"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pres_02",
+      "feature_id": "feat_3sg_present",
+      "level": "beginner",
+      "sentences": [
+        "Abren la tienda temprano.",
+        "Vende el pan.",
+        "Cierran a las ocho."
+      ],
+      "questions": [
+        {
+          "question": "How many people sell the bread?",
+          "options": ["One", "Two", "Several"],
+          "answer": "One"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pres_03",
+      "feature_id": "feat_3sg_present",
+      "level": "beginner",
+      "sentences": [
+        "Estudio por la mañana.",
+        "Trabaja por la tarde.",
+        "Cenamos juntos."
+      ],
+      "questions": [
+        {
+          "question": "Who works in the afternoon?",
+          "options": ["Someone else", "I do", "Both of us"],
+          "answer": "Someone else"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pres_04",
+      "feature_id": "feat_3sg_present",
+      "level": "beginner",
+      "sentences": [
+        "Vivimos en el mismo edificio.",
+        "Suben por la escalera.",
+        "Bajo en el ascensor."
+      ],
+      "questions": [
+        {
+          "question": "Who takes the lift?",
+          "options": ["I do", "They do", "All of us"],
+          "answer": "I do"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pres_05",
+      "feature_id": "feat_3sg_present",
+      "level": "beginner",
+      "sentences": [
+        "Ana llega a la oficina.",
+        "Escuchamos la radio.",
+        "Escribe un correo."
+      ],
+      "questions": [
+        {
+          "question": "Who writes the email?",
+          "options": ["Ana", "We do", "Nobody"],
+          "answer": "Ana"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pres_06",
+      "feature_id": "feat_3sg_present",
+      "level": "beginner",
+      "sentences": [
+        "Preparo el desayuno.",
+        "Come rápido.",
+        "Salen temprano."
+      ],
+      "questions": [
+        {
+          "question": "Who leaves early?",
+          "options": ["More than one person", "I do", "One other person"],
+          "answer": "More than one person"
+        }
+      ]
+    }
+  ]
+}

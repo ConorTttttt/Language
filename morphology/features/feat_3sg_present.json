@@ -1,0 +1,24 @@
+{
+  "object_type": "linguistic_feature",
+  "feature_id": "feat_3sg_present",
+  "display_name": "Present tense — person marking",
+  "acquisition_goal": "Decode who performed an action from the present-tense verb ending alone, without relying on a subject pronoun.",
+  "developmental_stage": {
+    "stage": 1,
+    "prerequisites": [],
+    "unlocks": ["feat_3sg_preterite", "feat_periphrastic_future"]
+  },
+  "target_forms": ["-o", "-a", "-amos", "-an"],
+  "meaning_features": {
+    "person": "who performed the action",
+    "tense": "when the action happened"
+  },
+  "contrast_network": ["feat_3sg_preterite"],
+  "error_references": ["err_overt_pronoun_reliance", "err_lexical_time_dependence"],
+  "structured_input_mix": { "time": 0.35 },
+  "mastery_model": {
+    "structured_input_accuracy": 0.90,
+    "audio_accuracy": 0.95,
+    "average_response_ms": 1500
+  }
+}

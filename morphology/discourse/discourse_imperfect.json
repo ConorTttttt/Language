@@ -1,0 +1,108 @@
+{
+  "object_type": "discourse_database",
+  "feature_id": "feat_imperfect",
+  "items": [
+    {
+      "discourse_id": "disc_imp_01",
+      "feature_id": "feat_imperfect",
+      "level": "beginner",
+      "sentences": [
+        "Juan hablaba por teléfono.",
+        "Su hermana estudiaba.",
+        "La televisión estaba encendida."
+      ],
+      "questions": [
+        {
+          "question": "What kind of situation is being described?",
+          "options": ["Background ongoing actions", "Completed sequence of events", "Future plans"],
+          "answer": "Background ongoing actions"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_imp_02",
+      "feature_id": "feat_imperfect",
+      "level": "beginner",
+      "sentences": [
+        "Vivíamos cerca del mar.",
+        "Comíamos pescado.",
+        "Nadaban por la tarde."
+      ],
+      "questions": [
+        {
+          "question": "Who swam in the afternoon?",
+          "options": ["Other people", "We did", "I did"],
+          "answer": "Other people"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_imp_03",
+      "feature_id": "feat_imperfect",
+      "level": "beginner",
+      "sentences": [
+        "Los estudiantes escuchaban al profesor.",
+        "Alguien abrió la puerta.",
+        "Todos miraron."
+      ],
+      "questions": [
+        {
+          "question": "Which action was already under way when the others happened?",
+          "options": ["Listening to the teacher", "Opening the door", "Looking"],
+          "answer": "Listening to the teacher"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_imp_04",
+      "feature_id": "feat_imperfect",
+      "level": "beginner",
+      "sentences": [
+        "Trabajábamos en la misma oficina.",
+        "Teníamos poco tiempo libre.",
+        "Hablábamos solo del trabajo."
+      ],
+      "questions": [
+        {
+          "question": "Are these events finished and counted, or described as ongoing?",
+          "options": ["Described as ongoing", "Finished and counted", "Planned for later"],
+          "answer": "Described as ongoing"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_imp_05",
+      "feature_id": "feat_imperfect",
+      "level": "beginner",
+      "sentences": [
+        "Estudiaba en la biblioteca.",
+        "Sus amigos jugaban fuera.",
+        "Nadie decía nada."
+      ],
+      "questions": [
+        {
+          "question": "Were these situations going on together, or one after another?",
+          "options": ["Going on together", "One after another", "Still to happen"],
+          "answer": "Going on together"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_imp_06",
+      "feature_id": "feat_imperfect",
+      "level": "beginner",
+      "sentences": [
+        "Comíamos juntos.",
+        "Preparaba la cena.",
+        "Lavaban los platos."
+      ],
+      "questions": [
+        {
+          "question": "Who washed the dishes?",
+          "options": ["More than one other person", "I did", "All of us"],
+          "answer": "More than one other person"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,867 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_version": "1.0.0",
+  "title": "Spanish Vocabulary Acquisition System — Lexical Construction Schema",
+  "description": "Schema for all lexical constructions in the Spanish vocabulary acquisition system. Every entry — single word, chunk, discourse marker, cognate, or transfer trap — uses this schema. The atomic learning object is always a lexical_construction.",
+
+  "notes": {
+    "import_ordering": "Chunks reference component words by entry ID. The importer uses deferred resolution — all entries in a batch are loaded first, then component references are validated in a second pass. Words and chunks may appear in any order within a batch file.",
+    "fsrs_state": "Do not include FSRS state fields in authored JSON. State is initialised by the importer using the component defaults and managed entirely by the scheduler. Authored JSON is content only.",
+    "component_references": "chunk.components must contain entry IDs that exist in the database at time of validation. Import will succeed but a warning will be logged for any unresolvable reference.",
+    "concreteness_source": "Always record the concreteness_source field. The importer uses it to determine confidence weighting for future database updates."
+  },
+
+  "type": "array",
+  "description": "A batch file is a flat JSON array of lexical_construction objects.",
+
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "construction_type",
+      "surface_form",
+      "language",
+      "concreteness",
+      "concreteness_source",
+      "frequency_rank",
+      "acquisition"
+    ],
+    "additionalProperties": false,
+
+    "properties": {
+
+      "id": {
+        "type": "string",
+        "description": "Globally unique permanent identifier. Never change after first import — a changed ID creates a second record rather than replacing the first. Convention: {type_prefix}_{lemma_slug}. Prefixes: word_, chunk_, marker_, cognate_, trap_.",
+        "pattern": "^(word|chunk|marker|cognate|trap)_[a-z0-9_]+$",
+        "examples": [
+          "word_perro",
+          "word_hablar",
+          "chunk_tener_que",
+          "chunk_no_pasa_nada",
+          "marker_o_sea",
+          "cognate_hospital",
+          "trap_embarazada"
+        ]
+      },
+
+      "construction_type": {
+        "type": "string",
+        "description": "Structural classification of the entry. Determines session builder behaviour and exercise type selection.",
+        "enum": [
+          "single_word",
+          "chunk",
+          "discourse_marker",
+          "true_cognate",
+          "near_cognate",
+          "false_friend",
+          "transfer_trap"
+        ]
+      },
+
+      "surface_form": {
+        "type": "string",
+        "description": "The Spanish form exactly as displayed to the learner and spoken by TTS. UTF-8 with literal accents — never escape or transliterate. For verbs, this is the conjugated carrier form, not the infinitive.",
+        "examples": [
+          "perro",
+          "tener que",
+          "él corre",
+          "una mesa roja",
+          "embarazada"
+        ]
+      },
+
+      "lemma": {
+        "type": "string",
+        "description": "The canonical dictionary form. For verbs: the infinitive. For nouns: masculine singular. For chunks: the surface form repeated. Required for all single words. Optional for chunks.",
+        "examples": [
+          "perro",
+          "correr",
+          "tener que"
+        ]
+      },
+
+      "language": {
+        "type": "string",
+        "description": "Target language of this construction. Always 'es' in this system.",
+        "enum": ["es"]
+      },
+
+      "part_of_speech": {
+        "type": "string",
+        "description": "Grammatical category. Used for POS fallback concreteness scoring and morphological training task selection.",
+        "enum": [
+          "noun",
+          "verb",
+          "adjective",
+          "adverb",
+          "preposition",
+          "conjunction",
+          "pronoun",
+          "article",
+          "interjection",
+          "determiner",
+          "numeral",
+          "particle",
+          "discourse_marker",
+          "chunk",
+          "other"
+        ]
+      },
+
+      "gender": {
+        "type": "string",
+        "description": "Grammatical gender. Required for nouns. Omit for all other categories.",
+        "enum": ["masculine", "feminine", "masculine_and_feminine"]
+      },
+
+      "morphological_family": {
+        "type": "object",
+        "description": "For nouns: links masculine and feminine variants. For verbs: links the carrier form back to the infinitive entry. Omit for chunks and invariant words.",
+        "additionalProperties": false,
+        "properties": {
+          "masculine_id": {
+            "type": "string",
+            "description": "Entry ID of the masculine form. Set on the feminine entry.",
+            "examples": ["word_perro"]
+          },
+          "feminine_id": {
+            "type": "string",
+            "description": "Entry ID of the feminine form. Set on the masculine entry.",
+            "examples": ["word_perra"]
+          },
+          "infinitive_id": {
+            "type": "string",
+            "description": "Entry ID of the infinitive entry. Set on conjugated carrier form entries.",
+            "examples": ["word_correr"]
+          },
+          "carrier_form_ids": {
+            "type": "array",
+            "description": "Entry IDs of conjugated carrier form entries. Set on the infinitive entry.",
+            "items": { "type": "string" },
+            "examples": [["word_el_corre", "word_ella_corre"]]
+          }
+        }
+      },
+
+      "translation": {
+        "type": "object",
+        "description": "English translation data.",
+        "required": ["primary"],
+        "additionalProperties": false,
+        "properties": {
+          "primary": {
+            "type": "string",
+            "description": "The dominant English meaning. For abstract words this is shown at initial presentation and faded after orthographic mastery. For concrete words it is available as a secondary cue after image presentation.",
+            "examples": ["dog", "to run", "to have to", "pregnant"]
+          },
+          "alternatives": {
+            "type": "array",
+            "description": "Other acceptable English translations accepted during reverse translation exercises.",
+            "items": { "type": "string" },
+            "examples": [["pup", "puppy"]]
+          },
+          "usage_note": {
+            "type": "string",
+            "description": "Brief usage note shown during semantic training. Not a grammar explanation — one sentence maximum.",
+            "examples": [
+              "Used for dogs of any breed. Gendered: el perro (male), la perra (female)."
+            ]
+          }
+        }
+      },
+
+      "concreteness": {
+        "type": "number",
+        "description": "Concreteness rating on a 1.0–5.0 scale. 1.0 = highly abstract, 5.0 = highly concrete. Determines initial presentation mode: ≥4.0 image-first, 2.0–3.99 image+translation, <2.0 translation-first. Must be authored for every entry — do not omit.",
+        "minimum": 1.0,
+        "maximum": 5.0,
+        "examples": [4.7, 2.3, 1.2]
+      },
+
+      "concreteness_source": {
+        "type": "string",
+        "description": "Records the origin of the concreteness score for confidence weighting. Required — always specify which source was used.",
+        "enum": [
+          "human_authored",
+          "brysbaert_norms",
+          "spanish_adaptation",
+          "embedding_prediction",
+          "llm_estimation",
+          "pos_fallback"
+        ]
+      },
+
+      "frequency_rank": {
+        "type": "integer",
+        "description": "SUBTLEX-ESP spoken frequency rank. Lower = more frequent. 1 = most frequent word in spoken Spanish corpus. Used for curriculum ordering and session priority. Required for all entries.",
+        "minimum": 1,
+        "examples": [42, 150, 3847]
+      },
+
+      "discourse_marker_priority": {
+        "type": "boolean",
+        "description": "Set true for the ten mandatory discourse markers. Forces inclusion within the first 500 items regardless of frequency rank. Only valid when construction_type is discourse_marker.",
+        "default": false
+      },
+
+      "cognate": {
+        "type": "object",
+        "description": "Required when construction_type is true_cognate, near_cognate, or false_friend. Omit for all other types.",
+        "additionalProperties": false,
+        "properties": {
+          "english_form": {
+            "type": "string",
+            "description": "The English cognate form.",
+            "examples": ["hospital", "education", "embarrassed"]
+          },
+          "cognate_type": {
+            "type": "string",
+            "enum": ["true_cognate", "near_cognate", "false_friend"]
+          },
+          "spelling_rule": {
+            "type": "string",
+            "description": "For near cognates: the productive spelling rule that generates the Spanish form from the English form. Enables forward prediction to unlearned vocabulary.",
+            "examples": [
+              "-tion → -ción (education → educación)",
+              "-ty → -dad (university → universidad)",
+              "-ous → -oso (famous → famoso)"
+            ]
+          },
+          "false_friend_warning": {
+            "type": "string",
+            "description": "For false friends: the contrastive note shown during acquisition. Explains what the word actually means versus what an English speaker would assume.",
+            "examples": [
+              "Does NOT mean embarrassed. Means pregnant. Embarrassed = avergonzado."
+            ]
+          },
+          "scheduling_rule": {
+            "type": "string",
+            "description": "Scheduling override for this cognate type.",
+            "enum": [
+              "recognition_only_accelerated_intervals",
+              "standard_with_spelling_rule",
+              "mandatory_contrastive_retrieval"
+            ]
+          }
+        }
+      },
+
+      "transfer_trap": {
+        "type": "object",
+        "description": "Required when construction_type is transfer_trap. Documents the L1 interference pattern and the full construction to teach.",
+        "additionalProperties": false,
+        "properties": {
+          "trap_type": {
+            "type": "string",
+            "enum": [
+              "ser_estar",
+              "por_para",
+              "gustar_construction",
+              "tener_expression",
+              "hacer_time",
+              "other"
+            ]
+          },
+          "l1_interference": {
+            "type": "string",
+            "description": "What an English speaker would incorrectly produce and why.",
+            "examples": [
+              "English speakers say 'soy cansado' by analogy with 'I am tired'. Spanish requires 'estoy cansado' because tiredness is a temporary state."
+            ]
+          },
+          "full_construction": {
+            "type": "string",
+            "description": "The complete construction to teach, not just the word in isolation.",
+            "examples": [
+              "A mí me gusta",
+              "A mí me gustan",
+              "Hace tres años que"
+            ]
+          },
+          "contrastive_pair": {
+            "type": "string",
+            "description": "The contrasting construction that illustrates the distinction.",
+            "examples": [
+              "soy profesor (permanent role) vs estoy cansado (temporary state)"
+            ]
+          }
+        }
+      },
+
+      "chunk": {
+        "type": "object",
+        "description": "Required when construction_type is chunk. Omit for single words.",
+        "additionalProperties": false,
+        "properties": {
+          "components": {
+            "type": "array",
+            "description": "Entry IDs of the component word entries. Uses entry IDs, never lemma strings. Validated in a deferred second pass after all entries in the batch are loaded. A warning is logged for any unresolvable ID — the chunk is still imported.",
+            "items": { "type": "string" },
+            "minItems": 1,
+            "examples": [
+              ["word_pasar", "word_nada"],
+              ["word_tener", "word_que"]
+            ]
+          },
+          "is_formulaic": {
+            "type": "boolean",
+            "description": "True for fixed formulaic sequences where the whole is not predictable from the parts. False for transparent compositional chunks.",
+            "default": true
+          }
+        }
+      },
+
+      "acquisition": {
+        "type": "object",
+        "description": "All data needed to drive the acquisition pipeline for this entry. Required.",
+        "required": ["audio", "examples"],
+        "additionalProperties": false,
+
+        "properties": {
+
+          "audio": {
+            "type": "object",
+            "description": "Audio configuration for TTS playback.",
+            "required": ["tts_text", "locale"],
+            "additionalProperties": false,
+            "properties": {
+              "tts_text": {
+                "type": "string",
+                "description": "The exact string passed to the TTS engine. Usually identical to surface_form. Override only when surface_form contains formatting that would be read incorrectly by TTS.",
+                "examples": ["perro", "tener que", "él corre"]
+              },
+              "locale": {
+                "type": "string",
+                "description": "BCP 47 locale tag for TTS voice selection.",
+                "enum": ["es-ES", "es-MX", "es-AR", "es-CO"],
+                "default": "es-ES"
+              },
+              "tts_rate": {
+                "type": "number",
+                "description": "TTS playback rate. 1.0 = normal speed. Use 0.85 for initial presentation of phonologically complex items.",
+                "minimum": 0.5,
+                "maximum": 1.2,
+                "default": 0.9
+              },
+              "phonological_note": {
+                "type": "string",
+                "description": "Pronunciation note for items where TTS may produce suboptimal output. Shown to learner during receptive phonological training.",
+                "examples": [
+                  "The ll in llegar sounds like y in English yes.",
+                  "The gu in guerra — the u is silent, making a hard g sound."
+                ]
+              },
+              "listening_first": {
+                "type": "boolean",
+                "description": "If true, the initial presentation shows audio and meaning only — no text. Orthographic form is withheld until receptive phonological training begins. Use for items on the listening-first priority list.",
+                "default": false
+              }
+            }
+          },
+
+          "image": {
+            "type": "object",
+            "description": "Image configuration. Required for entries with concreteness >= 2.0. Omit for abstract entries below 2.0.",
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "description": "Relative path to the image asset from the app's asset root. Null until an image is assigned.",
+                "examples": ["images/perro.jpg", null]
+              },
+              "alt_text": {
+                "type": "string",
+                "description": "Accessibility description of the image.",
+                "examples": ["A brown dog sitting on grass"]
+              },
+              "search_query": {
+                "type": "string",
+                "description": "The query string used to source this image. Stored for auditing and replacement.",
+                "examples": ["perro dog simple clear background"]
+              }
+            }
+          },
+
+          "examples": {
+            "type": "array",
+            "description": "Example sentences. Minimum 2 per entry for word-phrase pairing mode variety. At least one example must contain the surface_form or lemma of this entry.",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["id", "spanish", "english", "cefr"],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Unique example ID. Convention: ex_{entry_id}_{two_digit_number}.",
+                  "examples": ["ex_word_perro_01", "ex_chunk_tener_que_01"]
+                },
+                "spanish": {
+                  "type": "string",
+                  "description": "The Spanish example sentence. Should be natural conversational register unless the entry is formal.",
+                  "examples": ["El perro duerme en el sofá."]
+                },
+                "english": {
+                  "type": "string",
+                  "description": "Natural English translation of the example sentence.",
+                  "examples": ["The dog sleeps on the sofa."]
+                },
+                "cefr": {
+                  "type": "string",
+                  "description": "CEFR level of this example sentence.",
+                  "enum": ["A1", "A2", "B1", "B2", "C1", "C2"]
+                },
+                "target_highlight": {
+                  "type": "string",
+                  "description": "The substring in the Spanish sentence that corresponds to this entry's surface form or lemma. Used to highlight the target word in context during training.",
+                  "examples": ["perro", "tener que"]
+                }
+              }
+            }
+          },
+
+          "morphological_forms": {
+            "type": "object",
+            "description": "For verbs: the conjugated forms used in morphological training exercises. For nouns: plural and gendered variants. Omit for invariant words and chunks.",
+            "additionalProperties": false,
+            "properties": {
+              "verb_paradigm": {
+                "type": "object",
+                "description": "Present tense paradigm for morphological training. Extend with additional tenses as the curriculum progresses.",
+                "additionalProperties": false,
+                "properties": {
+                  "present": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "first_singular":  { "type": "string" },
+                      "second_singular": { "type": "string" },
+                      "third_singular":  { "type": "string" },
+                      "first_plural":    { "type": "string" },
+                      "third_plural":    { "type": "string" }
+                    }
+                  },
+                  "preterite": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "first_singular":  { "type": "string" },
+                      "second_singular": { "type": "string" },
+                      "third_singular":  { "type": "string" },
+                      "first_plural":    { "type": "string" },
+                      "third_plural":    { "type": "string" }
+                    }
+                  }
+                }
+              },
+              "noun_forms": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "masculine_singular": { "type": "string" },
+                  "masculine_plural":   { "type": "string" },
+                  "feminine_singular":  { "type": "string" },
+                  "feminine_plural":    { "type": "string" }
+                }
+              },
+              "adjective_forms": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "masculine_singular": { "type": "string" },
+                  "masculine_plural":   { "type": "string" },
+                  "feminine_singular":  { "type": "string" },
+                  "feminine_plural":    { "type": "string" }
+                }
+              }
+            }
+          },
+
+          "collocations": {
+            "type": "array",
+            "description": "The most frequent collocations for this entry. Presented during usage training. First collocation is the dominant one taught before secondary meanings.",
+            "items": {
+              "type": "object",
+              "required": ["spanish", "english"],
+              "additionalProperties": false,
+              "properties": {
+                "spanish": { "type": "string", "examples": ["mi madre", "madre de familia"] },
+                "english": { "type": "string", "examples": ["my mother", "family mother"] },
+                "priority": {
+                  "type": "integer",
+                  "description": "1 = teach first (most frequent collocation). Higher numbers are introduced later.",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+
+          "retrieval_types": {
+            "type": "array",
+            "description": "Which retrieval task types are valid for this entry. If omitted all applicable types for the construction_type are assumed valid. Use to exclude types that do not apply — for example a discourse marker has no agreement_retrieval.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "meaning_recall",
+                "reverse_translation",
+                "sentence_completion",
+                "audio_transcription",
+                "chunk_completion",
+                "conjugation_retrieval",
+                "agreement_retrieval",
+                "collocation_retrieval",
+                "listening_comprehension",
+                "sentence_production"
+              ]
+            }
+          }
+        }
+      },
+
+      "unlock_overrides": {
+        "type": "object",
+        "description": "Per-entry overrides to the global unlock thresholds. Omit to use global defaults. Use sparingly — only when there is a strong evidence-based reason to deviate. True cognates use this to accelerate to long intervals immediately.",
+        "additionalProperties": false,
+        "properties": {
+          "receptive_phonological": { "type": "number", "minimum": 0, "maximum": 1 },
+          "productive_phonological": { "type": "number", "minimum": 0, "maximum": 1 },
+          "orthographic":            { "type": "number", "minimum": 0, "maximum": 1 },
+          "morphological":           { "type": "number", "minimum": 0, "maximum": 1 },
+          "usage":                   { "type": "number", "minimum": 0, "maximum": 1 },
+          "sentence_production":     { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      },
+
+      "metadata": {
+        "type": "object",
+        "description": "Authoring metadata. Required.",
+        "required": ["schema_version", "created_at"],
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "description": "Schema version this entry was authored against.",
+            "const": "1.0.0"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source_notes": {
+            "type": "string",
+            "description": "Free-text note on where the content came from. Useful for auditing and future updates."
+          }
+        }
+      }
+    }
+  },
+
+  "examples": [
+    [
+      {
+        "id": "word_perro",
+        "construction_type": "single_word",
+        "surface_form": "perro",
+        "lemma": "perro",
+        "language": "es",
+        "part_of_speech": "noun",
+        "gender": "masculine",
+        "morphological_family": {
+          "feminine_id": "word_perra"
+        },
+        "translation": {
+          "primary": "dog",
+          "alternatives": ["pup", "puppy"],
+          "usage_note": "Gendered: el perro (male dog), la perra (female dog). Perro is used generically for the species."
+        },
+        "concreteness": 4.7,
+        "concreteness_source": "brysbaert_norms",
+        "frequency_rank": 842,
+        "acquisition": {
+          "audio": {
+            "tts_text": "perro",
+            "locale": "es-ES",
+            "tts_rate": 0.9,
+            "listening_first": false
+          },
+          "image": {
+            "file": null,
+            "alt_text": "A dog",
+            "search_query": "perro dog simple clear"
+          },
+          "examples": [
+            {
+              "id": "ex_word_perro_01",
+              "spanish": "El perro duerme en el sofá.",
+              "english": "The dog sleeps on the sofa.",
+              "cefr": "A1",
+              "target_highlight": "perro"
+            },
+            {
+              "id": "ex_word_perro_02",
+              "spanish": "Tenemos un perro muy grande.",
+              "english": "We have a very big dog.",
+              "cefr": "A1",
+              "target_highlight": "perro"
+            }
+          ],
+          "morphological_forms": {
+            "noun_forms": {
+              "masculine_singular": "perro",
+              "masculine_plural": "perros",
+              "feminine_singular": "perra",
+              "feminine_plural": "perras"
+            }
+          },
+          "collocations": [
+            { "spanish": "el perro", "english": "the dog", "priority": 1 },
+            { "spanish": "mi perro", "english": "my dog", "priority": 2 }
+          ],
+          "retrieval_types": [
+            "meaning_recall",
+            "reverse_translation",
+            "sentence_completion",
+            "audio_transcription",
+            "listening_comprehension",
+            "agreement_retrieval"
+          ]
+        },
+        "metadata": {
+          "schema_version": "1.0.0",
+          "created_at": "2026-07-13T00:00:00Z"
+        }
+      },
+
+      {
+        "id": "chunk_tener_que",
+        "construction_type": "chunk",
+        "surface_form": "tener que",
+        "lemma": "tener que",
+        "language": "es",
+        "part_of_speech": "chunk",
+        "translation": {
+          "primary": "to have to",
+          "alternatives": ["must", "need to"],
+          "usage_note": "Expresses obligation. Followed by infinitive: tener que + infinitive."
+        },
+        "concreteness": 1.4,
+        "concreteness_source": "llm_estimation",
+        "frequency_rank": 38,
+        "chunk": {
+          "components": ["word_tener", "word_que"],
+          "is_formulaic": true
+        },
+        "acquisition": {
+          "audio": {
+            "tts_text": "tener que",
+            "locale": "es-ES",
+            "tts_rate": 0.9,
+            "listening_first": false
+          },
+          "examples": [
+            {
+              "id": "ex_chunk_tener_que_01",
+              "spanish": "Tengo que estudiar esta noche.",
+              "english": "I have to study tonight.",
+              "cefr": "A1",
+              "target_highlight": "Tengo que"
+            },
+            {
+              "id": "ex_chunk_tener_que_02",
+              "spanish": "Tienes que llegar antes de las ocho.",
+              "english": "You have to arrive before eight.",
+              "cefr": "A2",
+              "target_highlight": "Tienes que"
+            }
+          ],
+          "collocations": [
+            { "spanish": "tengo que + infinitive", "english": "I have to + verb", "priority": 1 },
+            { "spanish": "tienes que + infinitive", "english": "you have to + verb", "priority": 2 }
+          ],
+          "retrieval_types": [
+            "meaning_recall",
+            "reverse_translation",
+            "chunk_completion",
+            "sentence_completion",
+            "sentence_production"
+          ]
+        },
+        "metadata": {
+          "schema_version": "1.0.0",
+          "created_at": "2026-07-13T00:00:00Z"
+        }
+      },
+
+      {
+        "id": "marker_o_sea",
+        "construction_type": "discourse_marker",
+        "surface_form": "o sea",
+        "lemma": "o sea",
+        "language": "es",
+        "part_of_speech": "discourse_marker",
+        "translation": {
+          "primary": "I mean",
+          "alternatives": ["that is", "in other words", "so"],
+          "usage_note": "Very high frequency in spoken Spanish. Used to clarify, reformulate, or soften a statement."
+        },
+        "concreteness": 1.2,
+        "concreteness_source": "pos_fallback",
+        "frequency_rank": 310,
+        "discourse_marker_priority": true,
+        "acquisition": {
+          "audio": {
+            "tts_text": "o sea",
+            "locale": "es-ES",
+            "tts_rate": 0.9,
+            "listening_first": false
+          },
+          "examples": [
+            {
+              "id": "ex_marker_o_sea_01",
+              "spanish": "Es muy caro, o sea, no puedo comprarlo.",
+              "english": "It's very expensive, I mean, I can't buy it.",
+              "cefr": "A2",
+              "target_highlight": "o sea"
+            },
+            {
+              "id": "ex_marker_o_sea_02",
+              "spanish": "O sea, ¿no vas a venir?",
+              "english": "So, you're not coming?",
+              "cefr": "A2",
+              "target_highlight": "O sea"
+            }
+          ],
+          "retrieval_types": [
+            "meaning_recall",
+            "reverse_translation",
+            "chunk_completion",
+            "listening_comprehension"
+          ]
+        },
+        "metadata": {
+          "schema_version": "1.0.0",
+          "created_at": "2026-07-13T00:00:00Z"
+        }
+      },
+
+      {
+        "id": "cognate_hospital",
+        "construction_type": "true_cognate",
+        "surface_form": "hospital",
+        "lemma": "hospital",
+        "language": "es",
+        "part_of_speech": "noun",
+        "gender": "masculine",
+        "translation": {
+          "primary": "hospital",
+          "usage_note": "Pronounced with stress on the final syllable: hos-pi-TAL. Silent h."
+        },
+        "concreteness": 3.8,
+        "concreteness_source": "brysbaert_norms",
+        "frequency_rank": 620,
+        "cognate": {
+          "english_form": "hospital",
+          "cognate_type": "true_cognate",
+          "scheduling_rule": "recognition_only_accelerated_intervals"
+        },
+        "unlock_overrides": {
+          "receptive_phonological": 0.60,
+          "orthographic": 0.70
+        },
+        "acquisition": {
+          "audio": {
+            "tts_text": "hospital",
+            "locale": "es-ES",
+            "tts_rate": 0.9,
+            "phonological_note": "Stress on final syllable: hos-pi-TAL. The h is always silent in Spanish.",
+            "listening_first": false
+          },
+          "image": {
+            "file": null,
+            "alt_text": "A hospital building",
+            "search_query": "hospital building exterior simple"
+          },
+          "examples": [
+            {
+              "id": "ex_cognate_hospital_01",
+              "spanish": "El hospital está cerca de aquí.",
+              "english": "The hospital is near here.",
+              "cefr": "A1",
+              "target_highlight": "hospital"
+            }
+          ],
+          "retrieval_types": [
+            "meaning_recall",
+            "audio_transcription",
+            "listening_comprehension"
+          ]
+        },
+        "metadata": {
+          "schema_version": "1.0.0",
+          "created_at": "2026-07-13T00:00:00Z"
+        }
+      },
+
+      {
+        "id": "trap_embarazada",
+        "construction_type": "false_friend",
+        "surface_form": "embarazada",
+        "lemma": "embarazada",
+        "language": "es",
+        "part_of_speech": "adjective",
+        "translation": {
+          "primary": "pregnant",
+          "usage_note": "A false friend. Does NOT mean embarrassed. Embarrassed = avergonzado/a."
+        },
+        "concreteness": 2.9,
+        "concreteness_source": "llm_estimation",
+        "frequency_rank": 4200,
+        "cognate": {
+          "english_form": "embarrassed",
+          "cognate_type": "false_friend",
+          "false_friend_warning": "Does NOT mean embarrassed. Means pregnant. Embarrassed = avergonzado/a. This is one of the most well-known false friends in Spanish.",
+          "scheduling_rule": "mandatory_contrastive_retrieval"
+        },
+        "acquisition": {
+          "audio": {
+            "tts_text": "embarazada",
+            "locale": "es-ES",
+            "tts_rate": 0.9,
+            "listening_first": false
+          },
+          "examples": [
+            {
+              "id": "ex_trap_embarazada_01",
+              "spanish": "Está embarazada de tres meses.",
+              "english": "She is three months pregnant.",
+              "cefr": "A2",
+              "target_highlight": "embarazada"
+            },
+            {
+              "id": "ex_trap_embarazada_02",
+              "spanish": "Estaba muy avergonzado, no embarazada.",
+              "english": "He was very embarrassed, not pregnant.",
+              "cefr": "B1",
+              "target_highlight": "avergonzado"
+            }
+          ],
+          "retrieval_types": [
+            "meaning_recall",
+            "reverse_translation",
+            "sentence_completion",
+            "listening_comprehension"
+          ]
+        },
+        "metadata": {
+          "schema_version": "1.0.0",
+          "created_at": "2026-07-13T00:00:00Z"
+        }
+      }
+    ]
+  ]
+}

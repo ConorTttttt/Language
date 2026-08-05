@@ -1,0 +1,108 @@
+{
+  "object_type": "discourse_database",
+  "feature_id": "feat_periphrastic_future",
+  "items": [
+    {
+      "discourse_id": "disc_pf_01",
+      "feature_id": "feat_periphrastic_future",
+      "level": "beginner",
+      "sentences": [
+        "María está en la cocina.",
+        "Va a preparar la cena.",
+        "Come sola."
+      ],
+      "questions": [
+        {
+          "question": "Which action has not happened yet?",
+          "options": ["Making dinner", "Being in the kitchen", "Eating"],
+          "answer": "Making dinner"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pf_02",
+      "feature_id": "feat_periphrastic_future",
+      "level": "beginner",
+      "sentences": [
+        "Los estudiantes llegan a la universidad.",
+        "Van a escuchar la clase.",
+        "Salen juntos."
+      ],
+      "questions": [
+        {
+          "question": "Which action is planned rather than routine?",
+          "options": ["Listening to the class", "Arriving", "Leaving together"],
+          "answer": "Listening to the class"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pf_03",
+      "feature_id": "feat_periphrastic_future",
+      "level": "beginner",
+      "sentences": [
+        "Hablo con el médico.",
+        "Va a explicar el problema.",
+        "Escribe una receta."
+      ],
+      "questions": [
+        {
+          "question": "Which action is still to come?",
+          "options": ["Explaining the problem", "Writing a prescription", "Talking to the doctor"],
+          "answer": "Explaining the problem"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pf_04",
+      "feature_id": "feat_periphrastic_future",
+      "level": "beginner",
+      "sentences": [
+        "Trabajamos en el proyecto.",
+        "Vamos a terminar el proyecto.",
+        "Descansamos un momento."
+      ],
+      "questions": [
+        {
+          "question": "Is the project finished?",
+          "options": ["No, finishing it is still planned", "Yes, it is done", "It was abandoned"],
+          "answer": "No, finishing it is still planned"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pf_05",
+      "feature_id": "feat_periphrastic_future",
+      "level": "beginner",
+      "sentences": [
+        "Ana visita a su familia.",
+        "Van a comer juntos.",
+        "Ve una película sola."
+      ],
+      "questions": [
+        {
+          "question": "Which action has not happened yet?",
+          "options": ["Eating together", "Visiting the family", "Watching a film"],
+          "answer": "Eating together"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pf_06",
+      "feature_id": "feat_periphrastic_future",
+      "level": "beginner",
+      "sentences": [
+        "Vamos a salir de casa.",
+        "Compramos el pan.",
+        "Van a esperar en la plaza."
+      ],
+      "questions": [
+        {
+          "question": "Which action is already happening?",
+          "options": ["Buying the bread", "Leaving the house", "Waiting in the square"],
+          "answer": "Buying the bread"
+        }
+      ]
+    }
+  ]
+}

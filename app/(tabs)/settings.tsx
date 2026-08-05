@@ -1,0 +1,246 @@
+import { useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Switch, Alert, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { writeVocabExport, type ExportMode } from '../../src/export';
+import { useTheme, spacing, fontSize, radius } from '../../src/theme';
+import { importVocabBatch, getAllEntries } from '../../src/vocab';
+import type { ImportEntry, ImportStats } from '../../src/vocab';
+
+export default function SettingsScreen() {
+  const t = useTheme();
+  const [lenient,      setLenient]      = useState(true);
+  const [phraseMC,     setPhraseMC]     = useState(true);
+  const [importing,    setImporting]    = useState(false);
+  const [lastImport,   setLastImport]   = useState<ImportStats | null>(null);
+  const [exportMode,   setExportMode]   = useState<ExportMode>('full');
+  const [exporting,    setExporting]    = useState(false);
+  const [lastExport,   setLastExport]   = useState<{ count: number; name: string } | null>(null);
+
+  const importFromFile = async () => {
+    try {
+      setImporting(true);
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/json',
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled) { setImporting(false); return; }
+
+      const file    = result.assets[0]!;
+      const content = await new File(file.uri).text();
+      const entries = JSON.parse(content) as ImportEntry[];
+
+      if (!Array.isArray(entries)) throw new Error('File must contain a JSON array of vocabulary entries.');
+
+      const stats = importVocabBatch(entries);
+      setLastImport(stats);
+      Alert.alert(
+        'Import Complete',
+        [
+          `${stats.imported} new words added.`,
+          `${stats.updated} existing words updated (progress kept).`,
+          `${stats.unchanged} already up to date.`,
+          ...(stats.skipped > 0 ? [`${stats.skipped} skipped — missing a Spanish or English lemma.`] : []),
+        ].join('\n'),
+        [{ text: 'OK' }]
+      );
+    } catch (e: unknown) {
+      Alert.alert('Import Failed', e instanceof Error ? e.message : 'Unknown error');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const exportVocab = async () => {
+    try {
+      setExporting(true);
+      const { uri, count, name } = writeVocabExport(exportMode);
+
+      if (count === 0) {
+        Alert.alert('Nothing to export', 'Import some vocabulary first.');
+        return;
+      }
+
+      // Sharing is unavailable on some environments (e.g. emulators without a share target).
+      if (!(await Sharing.isAvailableAsync())) {
+        Alert.alert('Sharing unavailable', `Exported ${count} words to:\n\n${uri}`);
+        return;
+      }
+
+      await Sharing.shareAsync(uri, {
+        mimeType:    'application/json',
+        dialogTitle: `Export ${count} words`,
+        UTI:         'public.json',
+      });
+      setLastExport({ count, name });
+    } catch (e: unknown) {
+      Alert.alert('Export Failed', e instanceof Error ? e.message : 'Unknown error');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const showStats = () => {
+    const entries = getAllEntries();
+    const states = entries.reduce((acc, v) => { acc[v.state] = (acc[v.state] ?? 0) + 1; return acc; }, {} as Record<string, number>);
+    Alert.alert(
+      'Database Stats',
+      `Total words: ${entries.length}\n\nNew: ${states.new ?? 0}\nLearning: ${states.learning ?? 0}\nFamiliar: ${states.familiar ?? 0}\nMastered: ${states.mastered ?? 0}\nDormant: ${states.dormant ?? 0}`
+    );
+  };
+
+  const styles = makeStyles(t);
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
+
+        <Text style={{ color: t.text, fontSize: fontSize.xl, fontWeight: '900' }}>⚙️ Settings</Text>
+
+        {/* Vocabulary Import */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>VOCABULARY</Text>
+
+          <TouchableOpacity style={styles.importBtn} onPress={importFromFile} disabled={importing}>
+            <Text style={{ fontSize: 28 }}>📂</Text>
+            <View>
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: fontSize.md }}>
+                {importing ? 'Importing…' : 'Import from JSON File'}
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: fontSize.sm }}>
+                Pick a vocab_batch_XX.json file
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {lastImport && (
+            <View style={{ backgroundColor: t.greenSoft, borderRadius: radius.md, padding: spacing.md, borderWidth: 1, borderColor: t.green }}>
+              <Text style={{ color: t.green, fontWeight: '700' }}>
+                ✅ Last import: {lastImport.imported} added, {lastImport.updated} updated
+              </Text>
+              <Text style={{ color: t.green, fontSize: fontSize.sm }}>
+                {lastImport.unchanged} unchanged{lastImport.skipped > 0 ? `, ${lastImport.skipped} skipped` : ''}
+              </Text>
+            </View>
+          )}
+
+          <TouchableOpacity style={styles.row} onPress={showStats}>
+            <Text style={{ color: t.text, flex: 1, fontWeight: '600', fontSize: fontSize.md }}>📊 View database stats</Text>
+            <Text style={{ color: t.muted }}>→</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Vocabulary Export */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>EXPORT</Text>
+
+          {([
+            { id: 'full'  as const, label: 'Full export',  desc: 'Includes progress & SRS data' },
+            { id: 'clean' as const, label: 'Clean export', desc: 'Vocabulary only, no progress' },
+          ]).map(opt => (
+            <TouchableOpacity
+              key={opt.id}
+              style={[styles.row, exportMode === opt.id && { borderColor: t.accent, backgroundColor: t.accentSoft }]}
+              onPress={() => setExportMode(opt.id)}
+            >
+              <Text style={{ color: exportMode === opt.id ? t.accent : t.muted, fontSize: fontSize.lg, marginRight: spacing.sm }}>
+                {exportMode === opt.id ? '◉' : '○'}
+              </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: exportMode === opt.id ? t.accent : t.text, fontWeight: '700', fontSize: fontSize.md }}>{opt.label}</Text>
+                <Text style={{ color: t.muted, fontSize: fontSize.sm }}>{opt.desc}</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+
+          <TouchableOpacity style={styles.importBtn} onPress={exportVocab} disabled={exporting}>
+            <Text style={{ fontSize: 28 }}>📤</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: fontSize.md }}>
+                {exporting ? 'Exporting…' : 'Export Vocabulary'}
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: fontSize.sm }}>
+                Exports all words as a JSON file you can share or import on another device.
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {lastExport && (
+            <View style={{ backgroundColor: t.greenSoft, borderRadius: radius.md, padding: spacing.md, borderWidth: 1, borderColor: t.green }}>
+              <Text style={{ color: t.green, fontWeight: '700' }}>
+                ✅ Exported {lastExport.count} words
+              </Text>
+              <Text style={{ color: t.green, fontSize: fontSize.sm }}>{lastExport.name}</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Scoring */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>PHRASE SCORING</Text>
+
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: t.text, fontWeight: '600', fontSize: fontSize.md }}>Lenient phrase scoring</Text>
+              <Text style={{ color: t.muted, fontSize: fontSize.sm }}>62% threshold instead of 78% for phrases</Text>
+            </View>
+            <Switch value={lenient} onValueChange={setLenient} trackColor={{ true: t.accent }} />
+          </View>
+
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: t.text, fontWeight: '600', fontSize: fontSize.md }}>Phrases prefer multiple choice</Text>
+              <Text style={{ color: t.muted, fontSize: fontSize.sm }}>Avoids text input for long phrases</Text>
+            </View>
+            <Switch value={phraseMC} onValueChange={setPhraseMC} trackColor={{ true: t.accent }} />
+          </View>
+        </View>
+
+        {/* About */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>ABOUT</Text>
+          <Text style={{ color: t.muted, fontSize: fontSize.sm }}>VocabEngine Mobile v1.0</Text>
+          <Text style={{ color: t.muted, fontSize: fontSize.sm, marginTop: 4 }}>
+            Import vocab_batch JSON files from the web app to sync vocabulary. Progress is stored locally on this device.
+          </Text>
+        </View>
+
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function makeStyles(t: ReturnType<typeof useTheme>) {
+  return StyleSheet.create({
+    section: {
+      backgroundColor: t.surface,
+      borderRadius:    radius.lg,
+      padding:         spacing.lg,
+      borderWidth:     1,
+      borderColor:     t.border,
+      gap:             spacing.md,
+    },
+    sectionTitle: {
+      color:         t.muted,
+      fontSize:      fontSize.xs,
+      fontWeight:    '700',
+      letterSpacing: 1,
+    },
+    row: {
+      flexDirection:  'row',
+      alignItems:     'center',
+      paddingVertical: spacing.sm,
+    },
+    importBtn: {
+      backgroundColor: t.accent,
+      borderRadius:    radius.lg,
+      padding:         spacing.lg,
+      flexDirection:   'row',
+      alignItems:      'center',
+      gap:             spacing.md,
+    },
+  });
+}

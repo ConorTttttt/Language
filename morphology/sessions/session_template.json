@@ -1,0 +1,11 @@
+{
+  "object_type": "session_template",
+  "total_new_items": 20,
+  "warm_up_items": 5,
+  "phase_items": {
+    "structured_input": 12,
+    "discourse_interpretation": 4,
+    "controlled_retrieval": 3,
+    "processing_speed": 1
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "object_type": "task_templates",
+  "tasks": [
+    {
+      "task_id": "task_structured_input_subject",
+      "task_type": "structured_input",
+      "purpose": "Force the learner to decode person from the verb ending alone. No subject pronoun appears in the input.",
+      "input_mode": "text",
+      "response_type": "forced_choice"
+    },
+    {
+      "task_id": "task_structured_input_time",
+      "task_type": "structured_input",
+      "purpose": "Force the learner to decode time reference from tense morphology alone. No temporal adverb appears in the input.",
+      "input_mode": "text",
+      "response_type": "forced_choice"
+    },
+    {
+      "task_id": "task_discourse",
+      "task_type": "discourse_interpretation",
+      "purpose": "Require morphological processing across connected sentences to answer a comprehension question.",
+      "input_mode": "text_sequence",
+      "response_type": "forced_choice"
+    },
+    {
+      "task_id": "task_audio_contrast",
+      "task_type": "controlled_retrieval",
+      "purpose": "Discriminate minimally different forms by ear, where stress placement carries the grammatical contrast.",
+      "input_mode": "audio",
+      "response_type": "forced_choice"
+    },
+    {
+      "task_id": "task_reconstruction",
+      "task_type": "controlled_retrieval",
+      "purpose": "Recover the heard form from a tile set of contrasting inflections.",
+      "input_mode": "audio",
+      "response_type": "tile_select"
+    },
+    {
+      "task_id": "task_processing_speed",
+      "task_type": "processing_speed",
+      "purpose": "Measure automaticity — the form is removed before the learner answers, so decoding must already be complete.",
+      "input_mode": "timed_text",
+      "response_type": "forced_choice"
+    }
+  ]
+}

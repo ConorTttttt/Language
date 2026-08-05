@@ -1,0 +1,24 @@
+{
+  "object_type": "linguistic_feature",
+  "feature_id": "feat_3sg_preterite",
+  "display_name": "Preterite — completed past events",
+  "acquisition_goal": "Decode person and completed-past aspect from preterite morphology alone, with no temporal adverb available as a cue.",
+  "developmental_stage": {
+    "stage": 2,
+    "prerequisites": ["feat_3sg_present"],
+    "unlocks": ["feat_imperfect"]
+  },
+  "target_forms": ["-é", "-ó", "-amos", "-aron", "-í", "-ió"],
+  "meaning_features": {
+    "person": "who performed the action",
+    "tense": "when the action happened",
+    "aspect": "whether the action was completed"
+  },
+  "contrast_network": ["feat_3sg_present"],
+  "error_references": ["err_overt_pronoun_reliance", "err_lexical_time_dependence", "err_stress_confusion"],
+  "mastery_model": {
+    "structured_input_accuracy": 0.90,
+    "audio_accuracy": 0.95,
+    "average_response_ms": 1500
+  }
+}

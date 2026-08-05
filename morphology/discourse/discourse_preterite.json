@@ -1,0 +1,108 @@
+{
+  "object_type": "discourse_database",
+  "feature_id": "feat_3sg_preterite",
+  "items": [
+    {
+      "discourse_id": "disc_pret_01",
+      "feature_id": "feat_3sg_preterite",
+      "level": "beginner",
+      "sentences": [
+        "Entré en la cocina.",
+        "Preparó la cena.",
+        "Comimos juntos."
+      ],
+      "questions": [
+        {
+          "question": "Who made dinner?",
+          "options": ["Someone else", "I did", "Both of us"],
+          "answer": "Someone else"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pret_02",
+      "feature_id": "feat_3sg_preterite",
+      "level": "beginner",
+      "sentences": [
+        "Llegaron temprano.",
+        "Escuché la clase.",
+        "Salimos juntos."
+      ],
+      "questions": [
+        {
+          "question": "Who listened to the class?",
+          "options": ["I did", "They did", "Nobody"],
+          "answer": "I did"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pret_03",
+      "feature_id": "feat_3sg_preterite",
+      "level": "beginner",
+      "sentences": [
+        "Hablé con el médico.",
+        "Explicó el problema.",
+        "Escribió una receta."
+      ],
+      "questions": [
+        {
+          "question": "Who wrote the prescription?",
+          "options": ["The doctor", "I did", "Both of us"],
+          "answer": "The doctor"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pret_04",
+      "feature_id": "feat_3sg_preterite",
+      "level": "beginner",
+      "sentences": [
+        "Trabajamos toda la tarde.",
+        "Terminamos el proyecto.",
+        "Descansó un momento."
+      ],
+      "questions": [
+        {
+          "question": "Who rested at the end?",
+          "options": ["One other person", "All of us", "Nobody"],
+          "answer": "One other person"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pret_05",
+      "feature_id": "feat_3sg_preterite",
+      "level": "beginner",
+      "sentences": [
+        "Llegué a la tienda.",
+        "Compró el café.",
+        "Salimos juntos."
+      ],
+      "questions": [
+        {
+          "question": "Who bought the coffee?",
+          "options": ["Someone else", "I did", "Both of us"],
+          "answer": "Someone else"
+        }
+      ]
+    },
+    {
+      "discourse_id": "disc_pret_06",
+      "feature_id": "feat_3sg_preterite",
+      "level": "beginner",
+      "sentences": [
+        "Miraron la puerta.",
+        "Pregunté la hora.",
+        "Pagamos el café."
+      ],
+      "questions": [
+        {
+          "question": "Who asked the time?",
+          "options": ["I did", "They did", "All of us"],
+          "answer": "I did"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "object_type": "linguistic_feature",
+  "feature_id": "feat_periphrastic_future",
+  "display_name": "Periphrastic future — ir a + infinitive",
+  "acquisition_goal": "Decode a planned or intended future event from ir a plus an infinitive alone, without relying on a temporal adverb, and without reading the present-tense form of ir as a present event.",
+  "developmental_stage": {
+    "stage": 3,
+    "prerequisites": ["feat_3sg_present"],
+    "unlocks": []
+  },
+  "target_forms": ["voy a", "va a", "vamos a", "van a"],
+  "meaning_features": {
+    "person": "who will perform the action",
+    "tense": "when the action happens",
+    "certainty": "planned or expected"
+  },
+  "contrast_network": ["feat_3sg_present"],
+  "error_references": ["err_present_future_confusion", "err_lexical_time_dependence", "err_overt_pronoun_reliance"],
+  "structured_input_mix": { "time": 0.6 },
+  "mastery_model": {
+    "structured_input_accuracy": 0.90,
+    "audio_accuracy": 0.95,
+    "average_response_ms": 1500
+  }
+}

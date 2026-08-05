@@ -1,0 +1,25 @@
+{
+  "object_type": "linguistic_feature",
+  "feature_id": "feat_imperfect",
+  "display_name": "Imperfect — ongoing and habitual past",
+  "acquisition_goal": "Decode an ongoing, habitual or background past event from imperfect morphology alone, and hold it apart from the preterite, which marks the same past time as completed.",
+  "developmental_stage": {
+    "stage": 4,
+    "prerequisites": ["feat_3sg_preterite"],
+    "unlocks": []
+  },
+  "target_forms": ["-aba", "-abas", "-ábamos", "-aban", "-ía", "-ías", "-íamos", "-ían"],
+  "meaning_features": {
+    "person": "who performed the action",
+    "tense": "when the action happened",
+    "aspect": "whether the action was ongoing rather than completed"
+  },
+  "contrast_network": ["feat_3sg_preterite"],
+  "error_references": ["err_lexical_time_dependence", "err_stress_confusion"],
+  "structured_input_mix": { "time": 0.75 },
+  "mastery_model": {
+    "structured_input_accuracy": 0.90,
+    "audio_accuracy": 0.95,
+    "average_response_ms": 1500
+  }
+}

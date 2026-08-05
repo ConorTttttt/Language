@@ -1,0 +1,11 @@
+{
+  "object_type": "lesson_architecture",
+  "feature_id": "feat_periphrastic_future",
+  "lesson_type": "input_processing_standard",
+  "phases": [
+    { "phase": "structured_input",         "items": 12, "unlock_accuracy": 0.00 },
+    { "phase": "discourse_interpretation", "items": 4,  "unlock_accuracy": 0.90 },
+    { "phase": "controlled_retrieval",     "items": 3,  "unlock_accuracy": 0.90 },
+    { "phase": "processing_speed",         "items": 1,  "unlock_accuracy": 0.90 }
+  ]
+}
