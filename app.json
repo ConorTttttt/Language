@@ -41,6 +41,13 @@
             "com.google.android.googlequicksearchbox"
           ]
         }
+      ],
+      "expo-font",
+      [
+        "llama.rn",
+        {
+          "enableOpenCLAndHexagon": true
+        }
       ]
     ],
     "scheme": "vocabengine",

@@ -8,6 +8,11 @@ import { writeVocabExport, type ExportMode } from '../../src/export';
 import { useTheme, spacing, fontSize, radius } from '../../src/theme';
 import { importVocabBatch, getAllEntries } from '../../src/vocab';
 import type { ImportEntry, ImportStats } from '../../src/vocab';
+import { llmAvailable, LLM_UNAVAILABLE_MESSAGE } from '../../src/llm';
+import {
+  getInstalledModel, installModelFromPicker, removeInstalledModel,
+  llmEnabled, setLlmEnabled, formatBytes, type InstalledModel,
+} from '../../src/llmStore';
 
 export default function SettingsScreen() {
   const t = useTheme();
@@ -18,6 +23,9 @@ export default function SettingsScreen() {
   const [exportMode,   setExportMode]   = useState<ExportMode>('full');
   const [exporting,    setExporting]    = useState(false);
   const [lastExport,   setLastExport]   = useState<{ count: number; name: string } | null>(null);
+  const [model,        setModel]        = useState<InstalledModel | null>(() => getInstalledModel());
+  const [llmOn,        setLlmOn]        = useState(() => llmEnabled());
+  const [copying,      setCopying]      = useState(false);
 
   const importFromFile = async () => {
     try {
@@ -81,6 +89,48 @@ export default function SettingsScreen() {
     } finally {
       setExporting(false);
     }
+  };
+
+  /**
+   * Copying multiple gigabytes has no progress callback available to us, so the button
+   * simply blocks with a spinner. It is a one-time cost, and warning up front is more
+   * honest than a progress bar that would have to be invented.
+   */
+  const chooseModel = async () => {
+    setCopying(true);
+    const result = await installModelFromPicker();
+    setCopying(false);
+
+    if (result.status === 'cancelled') return;
+    if (result.status === 'error') {
+      Alert.alert('Could not load model', result.message);
+      return;
+    }
+
+    setModel(result.model);
+    Alert.alert(
+      'Model ready',
+      `${result.model.label} (${formatBytes(result.model.bytes)}) is installed. Open a conversation to try it.`,
+    );
+  };
+
+  const forgetModel = () => {
+    Alert.alert(
+      'Remove model?',
+      `This deletes the copy inside the app and frees ${formatBytes(model?.bytes ?? 0)}. The original file in your Downloads is untouched.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove', style: 'destructive',
+          onPress: () => { removeInstalledModel(); setModel(null); },
+        },
+      ],
+    );
+  };
+
+  const toggleLlm = (on: boolean) => {
+    setLlmOn(on);
+    setLlmEnabled(on);
   };
 
   const showStats = () => {
@@ -197,6 +247,60 @@ export default function SettingsScreen() {
             </View>
             <Switch value={phraseMC} onValueChange={setPhraseMC} trackColor={{ true: t.accent }} />
           </View>
+        </View>
+
+        {/* On-device conversation */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>ON-DEVICE CONVERSATION</Text>
+
+          {!llmAvailable ? (
+            <Text style={{ color: t.muted, fontSize: fontSize.sm }}>{LLM_UNAVAILABLE_MESSAGE}</Text>
+          ) : (
+            <>
+              <View style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: t.text, fontWeight: '600', fontSize: fontSize.md }}>Use on-device model</Text>
+                  <Text style={{ color: t.muted, fontSize: fontSize.sm }}>
+                    Free-form Spanish conversation, offline. Turn off to go back to scripted practice.
+                  </Text>
+                </View>
+                <Switch
+                  value={llmOn}
+                  onValueChange={toggleLlm}
+                  disabled={!model}
+                  trackColor={{ true: t.accent }}
+                />
+              </View>
+
+              {model ? (
+                <View style={{ backgroundColor: t.greenSoft, borderRadius: radius.md, padding: spacing.md, borderWidth: 1, borderColor: t.green }}>
+                  <Text style={{ color: t.green, fontWeight: '700' }}>✅ {model.label}</Text>
+                  <Text style={{ color: t.green, fontSize: fontSize.sm }}>{formatBytes(model.bytes)} installed</Text>
+                  <TouchableOpacity onPress={forgetModel} style={{ marginTop: spacing.sm }}>
+                    <Text style={{ color: t.red, fontWeight: '700', fontSize: fontSize.sm }}>Remove model</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <TouchableOpacity style={styles.importBtn} onPress={chooseModel} disabled={copying}>
+                  <Text style={{ fontSize: 28 }}>🧠</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#fff', fontWeight: '800', fontSize: fontSize.md }}>
+                      {copying ? 'Copying — this takes a while…' : 'Choose GGUF Model File'}
+                    </Text>
+                    <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: fontSize.sm }}>
+                      Download a Gemma GGUF to your phone first, then pick it here.
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+
+              <Text style={{ color: t.muted, fontSize: fontSize.xs }}>
+                The file is copied into the app, so it needs its own space — around 3 GB for a
+                4-bit E2B model. Must be .gguf; the .task and .litertlm files used by Google&apos;s
+                AI Edge Gallery will not load.
+              </Text>
+            </>
+          )}
         </View>
 
         {/* About */}

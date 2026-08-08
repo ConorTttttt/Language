@@ -11,7 +11,7 @@ import {
   speechRecognitionAvailable, SPEECH_UNAVAILABLE_MESSAGE,
 } from '../src/speech';
 import {
-  buildSession, computeRetrievabilityForAll, updateAfterReview,
+  blankWholeWord, buildSession, computeRetrievabilityForAll, updateAfterReview,
   type SessionItem,
 } from '../src/acquisitionEngine';
 import { getAllConstructions, setBoolSetting, type AcqConstruction, type AcqExample } from '../src/acquisitionDb';
@@ -151,9 +151,9 @@ function buildTaskView(item: SessionItem, distractors: string[]): TaskView {
 
     case 'sentence_completion': {
       const target = example?.targetHighlight ?? c.surfaceForm;
-      const blanked = example
-        ? example.spanish.replace(new RegExp(escapeRegExp(target), 'i'), '______')
-        : '______';
+      // Falls back to a bare blank when the target is not present as its own word —
+      // showing the sentence unblanked would give the answer away.
+      const blanked = (example && blankWholeWord(example.spanish, target)) || '______';
       return {
         mode: 'text',
         stimulus: blanked,
@@ -228,10 +228,6 @@ function buildTaskView(item: SessionItem, distractors: string[]): TaskView {
     default:
       return { mode: 'choice', stimulus: c.surfaceForm, question: 'What does this mean?', choices: [] };
   }
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 // ─── Screen ───────────────────────────────────────────────────────────────────

@@ -142,7 +142,7 @@ export default function SessionScreen() {
     const isPhrase = currentEntry.partOfSpeech === 'phrase' || currentEntry.esLemma.split(' ').length > 3;
     const eval_    = evaluate(text, [current.targetAnswer], isPhrase, true);
     const xp       = XP_MAP[eval_.verdict];
-    const srs      = computeSrsUpdate(currentEntry, eval_, current.layout, dictationAnswer, current.pairRole);
+    const srs      = computeSrsUpdate(currentEntry, eval_.verdict, current.layout, dictationAnswer, current.pairRole);
 
     setResult(eval_);
     // Word + Phrase: speak the Spanish once the answer is locked in. Playing it any

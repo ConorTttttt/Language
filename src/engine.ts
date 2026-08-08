@@ -367,7 +367,7 @@ export function generateExercise(
     layout = 'MULTIPLE_CHOICE';
   } else if (phrasesPreferMC && isPhrase) {
     layout = 'MULTIPLE_CHOICE';
-  } else if (weakest === 'listening' && entry.state !== 'new') {
+  } else if (weakest === 'listening') {
     layout = 'AUDIO_PLAYER_INPUT';
   } else if (weakest === 'recall' || weakest === 'spelling') {
     layout = 'TEXT_INPUT';

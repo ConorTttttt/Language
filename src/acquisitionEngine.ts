@@ -302,9 +302,56 @@ const nextItemId = () => `acq-${Date.now()}-${_seq++}`;
  * such entry would be pinned to its first example no matter which index was chosen.
  */
 export function examplePool(construction: AcqConstruction, examples: AcqExample[]): AcqExample[] {
-  const needle = (construction.lemma ?? construction.surfaceForm).toLowerCase();
-  const matching = examples.filter(e => e.spanish.toLowerCase().includes(needle));
+  const needle = construction.lemma ?? construction.surfaceForm;
+  const matching = examples.filter(e => findWholeWord(e.spanish, needle) >= 0);
   return matching.length > 0 ? matching : examples;
+}
+
+/**
+ * True for letters and digits, including every accented character Spanish uses.
+ *
+ * JavaScript's `\b` is defined over `[A-Za-z0-9_]` alone, so it reports a word boundary
+ * in the middle of "está" and treats "ñ" as a separator — useless for deciding where a
+ * Spanish word ends. The explicit Latin-1 range covers á é í ó ú ñ ü in both cases, and
+ * avoids Unicode property escapes and lookbehind, neither of which is dependable on
+ * Hermes.
+ */
+const isWordChar = (ch: string | undefined): boolean =>
+  ch !== undefined && /[0-9A-Za-zÀ-ÖØ-öø-ÿ]/.test(ch);
+
+/**
+ * Index of the first standalone occurrence of `target` in `sentence`, or -1.
+ *
+ * Standalone means not buried inside a longer word: looking for "la" in
+ * "Ella cerró la ventana" finds the article, not the "la" inside "Ella". Multi-word
+ * targets such as "tener que" work unchanged, since the whole phrase is matched at once.
+ */
+export function findWholeWord(sentence: string, target: string): number {
+  const needle = target.trim().toLowerCase();
+  if (!needle) return -1;
+
+  const hay = sentence.toLowerCase();
+  let from = 0;
+  for (;;) {
+    const i = hay.indexOf(needle, from);
+    if (i < 0) return -1;
+    if (!isWordChar(sentence[i - 1]) && !isWordChar(sentence[i + needle.length])) return i;
+    from = i + 1;
+  }
+}
+
+/**
+ * Replaces the first standalone occurrence of `target` with `blank`.
+ *
+ * Returns null when the target does not appear as its own word, so callers can choose a
+ * different prompt rather than present a sentence with nothing blanked out — which would
+ * silently hand the learner the answer.
+ */
+export function blankWholeWord(sentence: string, target: string, blank = '______'): string | null {
+  const t = target.trim();
+  const i = findWholeWord(sentence, t);
+  if (i < 0) return null;
+  return sentence.slice(0, i) + blank + sentence.slice(i + t.length);
 }
 
 /**
