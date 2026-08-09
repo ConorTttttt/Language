@@ -5,9 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, fontSize, radius } from '../src/theme';
 import { speakSpanish, stopSpeaking } from '../src/audio';
 import {
-  buildSession, buildPreview, scoreResponse, updateLearnerState,
+  buildSession, buildPreview, buildMixedSession, scoreResponse, updateLearnerState,
   PREVIEW_TASK_LABEL, type SessionResults,
 } from '../src/morphologyEngine';
+import { dbGetFeature } from '../src/morphologyDb';
 import type { MorphPhase, MorphSession, MorphTaskType, ScoredResponse, SessionItem } from '../src/morphologyTypes';
 
 const PHASE_LABEL: Record<MorphPhase, string> = {
@@ -20,11 +21,22 @@ const PHASE_LABEL: Record<MorphPhase, string> = {
 
 const blankTally = () => ({ correct: 0, total: 0 });
 
+/** Display name for a feature id, for the per-feature lines in the summary. */
+const featureNameFor = (id: string) => dbGetFeature(id)?.display_name ?? id;
+
+const blankTotals = () => ({
+  structured: blankTally(), discourse: blankTally(),
+  audio: blankTally(), reconstruction: blankTally(),
+});
+
 export default function MorphologySessionScreen() {
   const t      = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ featureId: string; sandbox?: string; taskType?: string }>();
+  const params = useLocalSearchParams<{ featureId: string; sandbox?: string; taskType?: string; mixed?: string }>();
   const featureId = params.featureId ?? '';
+
+  /** Interleaves every unlocked feature so the tense cannot be predicted from the run. */
+  const mixed = params.mixed === '1';
 
   // Sandbox: one task type, every gate ignored, nothing recorded. Used to verify that a
   // task behaves as intended without the run counting as practice.
@@ -51,27 +63,46 @@ export default function MorphologySessionScreen() {
   /** Speaks Spanish unless audio is muted. Every playback in this screen goes through it. */
   const say = (text: string) => { if (audioOnRef.current && text) speakSpanish(text); };
 
-  const shownAt   = useRef(Date.now());
-  const totals    = useRef({ structured: blankTally(), discourse: blankTally(), audio: blankTally(), reconstruction: blankTally() });
-  const msTotal   = useRef({ sum: 0, n: 0 });
+  const shownAt = useRef(Date.now());
+
+  /**
+   * Tallies keyed by the feature each item came from.
+   *
+   * A mixed session touches several features in one run, and each one's accuracy bars
+   * must move only for its own items — crediting the imperfect for a preterite answer
+   * would corrupt the gates every later phase depends on. A focused session simply ends
+   * up with a single key, so both paths use the same accounting.
+   */
+  const totals  = useRef(new Map<string, ReturnType<typeof blankTotals>>());
+  const msTotal = useRef({ sum: 0, n: 0 });
+
+  const tallyFor = (id: string) => {
+    let entry = totals.current.get(id);
+    if (!entry) { entry = blankTotals(); totals.current.set(id, entry); }
+    return entry;
+  };
 
   const styles = makeStyles(t);
 
   /** Builds (or rebuilds) the session and resets every per-run accumulator. */
   const start = () => {
     try {
-      const s = sandbox && taskType ? buildPreview(featureId, taskType) : buildSession(featureId);
+      const s = sandbox && taskType ? buildPreview(featureId, taskType)
+              : mixed                ? buildMixedSession()
+              : buildSession(featureId);
       if (!s || s.items.length === 0) {
         Alert.alert(
           'No content',
           sandbox
             ? 'This feature has nothing this task can draw from. Check the counts on the sandbox screen.'
-            : 'This feature has no exemplars yet. Add exemplar JSON and reload.',
+            : mixed
+              ? 'Mixed review needs at least two unlocked verb features. Keep practising a single tense first.'
+              : 'This feature has no exemplars yet. Add exemplar JSON and reload.',
           [{ text: 'OK', onPress: () => router.back() }],
         );
         return;
       }
-      totals.current  = { structured: blankTally(), discourse: blankTally(), audio: blankTally(), reconstruction: blankTally() };
+      totals.current  = new Map();
       msTotal.current = { sum: 0, n: 0 };
       setInterventions([]);
       setResult(null);
@@ -83,7 +114,7 @@ export default function MorphologySessionScreen() {
     }
   };
 
-  useEffect(start, [featureId, sandbox, taskType]);
+  useEffect(start, [featureId, sandbox, taskType, mixed]);
 
   const item: SessionItem | undefined = session?.items[index];
 
@@ -140,11 +171,12 @@ export default function MorphologySessionScreen() {
       setTimeout(() => say(target), 250);
     }
 
-    // Accumulate per-phase accuracy for the end-of-session state update.
-    const bucket = item.taskType === 'task_discourse' ? totals.current.discourse
-                 : item.taskType === 'task_reconstruction' ? totals.current.reconstruction
-                 : item.taskType === 'task_audio_contrast' ? totals.current.audio
-                 : totals.current.structured;
+    // Accumulate per-phase accuracy against the item's own feature.
+    const featureTotals = tallyFor(item.featureId);
+    const bucket = item.taskType === 'task_discourse' ? featureTotals.discourse
+                 : item.taskType === 'task_reconstruction' ? featureTotals.reconstruction
+                 : item.taskType === 'task_audio_contrast' ? featureTotals.audio
+                 : featureTotals.structured;
     bucket.total  += 1;
     if (scored.correct) bucket.correct += 1;
 
@@ -160,10 +192,13 @@ export default function MorphologySessionScreen() {
     if (!session) return;
     if (index + 1 >= session.items.length) {
       if (sandbox) {
-        const t = totals.current;
-        const correct = t.structured.correct + t.discourse.correct + t.audio.correct + t.reconstruction.correct;
-        const total   = t.structured.total + t.discourse.total + t.audio.total + t.reconstruction.total;
-        const avgMs   = msTotal.current.n > 0 ? Math.round(msTotal.current.sum / msTotal.current.n) : 0;
+        let correct = 0;
+        let total   = 0;
+        for (const tally of totals.current.values()) {
+          correct += tally.structured.correct + tally.discourse.correct + tally.audio.correct + tally.reconstruction.correct;
+          total   += tally.structured.total + tally.discourse.total + tally.audio.total + tally.reconstruction.total;
+        }
+        const avgMs = msTotal.current.n > 0 ? Math.round(msTotal.current.sum / msTotal.current.n) : 0;
         Alert.alert(
           'Sandbox run complete',
           `${correct} / ${total} correct\nAvg response ${avgMs} ms\n\nNothing was recorded — your progress is unchanged.`,
@@ -174,20 +209,34 @@ export default function MorphologySessionScreen() {
         );
         return;
       }
-      const results: SessionResults = {
-        structured:     totals.current.structured,
-        discourse:      totals.current.discourse,
-        audio:          totals.current.audio,
-        reconstruction: totals.current.reconstruction,
-        averageResponseMs: msTotal.current.n > 0 ? msTotal.current.sum / msTotal.current.n : 0,
-      };
+      const avgMs = msTotal.current.n > 0 ? msTotal.current.sum / msTotal.current.n : 0;
+
       try {
-        const updated = updateLearnerState(featureId, results);
+        /**
+         * One state update per feature the session actually touched.
+         *
+         * The average response time is session-wide rather than per feature: it is a
+         * measure of the learner, and splitting a dozen responses across several
+         * features would make each feature's figure noise.
+         */
+        const lines: string[] = [];
+        for (const [id, tally] of totals.current) {
+          const results: SessionResults = {
+            structured:     tally.structured,
+            discourse:      tally.discourse,
+            audio:          tally.audio,
+            reconstruction: tally.reconstruction,
+            averageResponseMs: avgMs,
+          };
+          const updated = updateLearnerState(id, results);
+          lines.push(
+            `${featureNameFor(id)}: ${Math.round(updated.structured_input_accuracy * 100)}% · ${updated.status}`,
+          );
+        }
+
         Alert.alert(
           'Session complete',
-          `Structured input ${Math.round(updated.structured_input_accuracy * 100)}%\n`
-          + `Avg response ${Math.round(updated.average_response_ms)} ms\n`
-          + `Status: ${updated.status}`,
+          [...lines, `Avg response ${Math.round(avgMs)} ms`].join('\n'),
           [{ text: 'OK', onPress: () => router.back() }],
         );
       } catch (e) {

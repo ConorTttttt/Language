@@ -447,6 +447,94 @@ export function buildSession(featureId: string, userId = USER): MorphSession | n
   };
 }
 
+// ─── Mixed session ────────────────────────────────────────────────────────────
+
+/**
+ * Sentinel feature id for a session that spans several features.
+ *
+ * Never written to `morphology_learner_state`. Results are attributed to the feature
+ * each individual item came from, so a mixed session moves the same accuracy bars a
+ * focused session would.
+ */
+export const MIXED_FEATURE_ID = '__mixed__';
+
+/**
+ * A session that interleaves every unlocked feature instead of drilling one.
+ *
+ * Practising a tense in isolation lets the learner answer without decoding anything: if
+ * every item in the session is imperfect, "past habitual" is correct without reading the
+ * form. That inflates accuracy against the one cue this module exists to train. Mixing
+ * features removes the prediction, so each item has to be identified on its morphology
+ * alone — harder, and a truer measure.
+ *
+ * Each feature's slice still comes from `buildSession`, so per-feature phase gates,
+ * warm-up items and task eligibility all behave exactly as they do in a focused run.
+ *
+ * Returns null when fewer than two features are unlocked, since there is nothing to mix.
+ */
+export function buildMixedSession(userId = USER): MorphSession | null {
+  const unlocked = getFeatureQueue(userId)
+    .filter(row => row.state.status !== 'locked' && row.prerequisitesMet);
+  if (unlocked.length < 2) return null;
+
+  const sessions = unlocked
+    .map(row => buildSession(row.feature.feature_id, userId))
+    .filter((s): s is MorphSession => s !== null && s.items.length > 0);
+  if (sessions.length < 2) return null;
+
+  const tpl = getSessionTemplate();
+  const want = tpl.phase_items;
+  const target = tpl.warm_up_items + want.structured_input + want.discourse_interpretation
+               + want.controlled_retrieval + want.processing_speed;
+
+  /**
+   * An even split, with a floor.
+   *
+   * Below two items a feature contributes too little to be worth the context switch, and
+   * the session stops feeling mixed and starts feeling like a focused run with strangers
+   * in it.
+   */
+  const perFeature = Math.max(2, Math.round(target / sessions.length));
+
+  const pools = sessions.map(s => s.items.slice(0, perFeature));
+  const items = interleaveByFeature(pools).slice(0, Math.max(target, perFeature * 2));
+
+  return {
+    sessionId: `ms-mixed-${Date.now()}`,
+    featureId: MIXED_FEATURE_ID,
+    featureName: `Mixed — ${sessions.length} tenses`,
+    items,
+    template: tpl,
+  };
+}
+
+/**
+ * Spread every pool evenly across the run rather than alternating strictly.
+ *
+ * Each item is given a fractional position across the whole session — item `j` of a pool
+ * of `n` sits at `(j + 0.5) / n` — and the result is read off in position order. Equal
+ * pools then alternate exactly, and a small pool distributes through a large one instead
+ * of being spent in the first few items.
+ *
+ * The obvious alternative, greedily taking from the largest pool while avoiding a
+ * repeat, looks correct and is not: given eight items of one feature and two of another
+ * it alternates for four items and then emits the remaining six in a block. A tail that
+ * is all one tense is exactly the predictability this mode exists to remove.
+ *
+ * Pools are shuffled first so equal-sized ones do not settle into a fixed rotation the
+ * learner could follow instead of reading the form. Order *within* a pool is preserved,
+ * which keeps each feature's warm-up items ahead of its later phases.
+ */
+function interleaveByFeature(pools: SessionItem[][]): SessionItem[] {
+  const total = pools.reduce((n, pool) => n + pool.length, 0);
+  if (total === 0) return [];
+
+  return shuffle(pools.filter(pool => pool.length > 0))
+    .flatMap(pool => pool.map((item, j) => ({ item, at: ((j + 0.5) * total) / pool.length })))
+    .sort((a, b) => a.at - b.at)
+    .map(placed => placed.item);
+}
+
 // ─── Sandbox preview ──────────────────────────────────────────────────────────
 
 /**

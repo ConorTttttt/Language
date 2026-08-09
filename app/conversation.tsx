@@ -1,13 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator,
-  KeyboardAvoidingView, Platform, StyleSheet,
+  KeyboardAvoidingView, Platform, StyleSheet, Alert,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, spacing, fontSize, radius } from '../src/theme';
 import { speakSpanish, stopSpeaking } from '../src/audio';
-import { getScenario, buildMessages, cleanReply, type Turn } from '../src/conversationPrompt';
+import {
+  useSpeechEvent, startSpanishRecognition, stopRecognition, abortRecognition,
+  requestMicPermission, speechRecognitionAvailable, SPEECH_UNAVAILABLE_MESSAGE,
+} from '../src/speech';
+import {
+  getScenario, buildMessages, extractReply, parseTurn, REPLY_SCHEMA,
+  buildReviewMessages, parseReview, REVIEW_SCHEMA, type Turn, type Correction,
+} from '../src/conversationPrompt';
+import {
+  selectTargetWords, detectUsedWords, creditConversation,
+  type TargetWord, type ConversationCredit,
+} from '../src/conversationVocab';
 import {
   llmAvailable, LLM_UNAVAILABLE_MESSAGE, loadModel, unloadModel, chat, stopGeneration,
   lastLoadMs, type GenerationMetrics,
@@ -24,7 +35,7 @@ import { llmEnabled, getInstalledModel } from '../src/llmStore';
  * without reverting any code.
  */
 
-type Phase = 'idle' | 'loading' | 'ready' | 'generating' | 'error';
+type Phase = 'idle' | 'loading' | 'ready' | 'generating' | 'finished' | 'error';
 
 export default function ConversationScreen() {
   const t      = useTheme();
@@ -51,11 +62,41 @@ export default function ConversationScreen() {
   const [draft,    setDraft]    = useState('');
   const [partial,  setPartial]  = useState('');
   const [metrics,  setMetrics]  = useState<GenerationMetrics | null>(null);
+  const [structured, setStructured] = useState<boolean | null>(null);
   const [showHud,  setShowHud]  = useState(true);
+  const [listening, setListening] = useState(false);
+  const [credit,    setCredit]    = useState<ConversationCredit | null>(null);
+  const [corrections, setCorrections] = useState<Correction[] | null>(null);
+  const [reviewing,   setReviewing]   = useState(false);
+
+  /**
+   * Whether to run the end-of-scene correction pass.
+   *
+   * Exposed as a toggle in the HUD because it is the heaviest thing the screen does — a
+   * second full generation, with a larger grammar, immediately after the last reply. If
+   * the app dies at the end of a conversation, turning this off is the one-tap test that
+   * says whether the review is responsible.
+   */
+  const [reviewEnabled, setReviewEnabled] = useState(true);
+
+  /**
+   * The words this scene is trying to elicit, chosen once when it opens.
+   *
+   * Fixed for the duration on purpose. Reselecting mid-conversation would change the
+   * goalposts underneath the learner and make the end-of-scene summary meaningless.
+   */
+  const targets = useMemo<TargetWord[]>(
+    () => (scenario ? selectTargetWords(scenario.tags) : []),
+    [scenario?.id],
+  );
+
+  /** Accumulates across turns — a word said once counts even if later turns drop it. */
+  const usedIds = useRef<Set<string>>(new Set());
 
   const scrollRef = useRef<ScrollView>(null);
   // Survives unmount so a screen torn down mid-load never calls setState afterwards.
   const alive     = useRef(true);
+  const insets    = useSafeAreaInsets();
 
   // ─── Model lifecycle ────────────────────────────────────────────────────────
 
@@ -84,11 +125,43 @@ export default function ConversationScreen() {
     return () => {
       alive.current = false;
       stopSpeaking();
+      abortRecognition();
       // Fire and forget: releasing several gigabytes matters more than awaiting it, and
       // the screen is already gone by the time it finishes.
       void stopGeneration().then(unloadModel);
     };
   }, [usable, model?.path, scenario?.id]);
+
+  // ─── Speaking instead of typing ─────────────────────────────────────────────
+
+  /**
+   * The transcript fills the input rather than sending straight away.
+   *
+   * Recognition mishears learner accents often enough that auto-sending would put words
+   * the learner never said into the history, where the model then responds to them and
+   * the scene quietly derails. Landing in the box lets them fix it first.
+   */
+  useSpeechEvent<{ results?: { transcript?: string }[] }>('result', payload => {
+    const text = payload?.results?.[0]?.transcript ?? '';
+    if (text) setDraft(text);
+  });
+  useSpeechEvent('end',   () => setListening(false));
+  useSpeechEvent('error', () => setListening(false));
+
+  const beginListening = async () => {
+    if (!speechRecognitionAvailable) { Alert.alert('Unavailable', SPEECH_UNAVAILABLE_MESSAGE); return; }
+    const granted = await requestMicPermission();
+    if (!granted) { Alert.alert('Microphone needed', 'Grant microphone access to speak your replies.'); return; }
+    // The waiter talking over the learner makes recognition pick up the TTS voice.
+    stopSpeaking();
+    setDraft('');
+    setListening(true);
+    startSpanishRecognition();
+  };
+
+  const toggleListening = () => {
+    if (listening) { stopRecognition(); setListening(false); } else { void beginListening(); }
+  };
 
   // ─── Sending a turn ─────────────────────────────────────────────────────────
 
@@ -97,6 +170,13 @@ export default function ConversationScreen() {
     if (!text || !scenario || phase !== 'ready') return;
 
     stopSpeaking();
+    abortRecognition();
+    setListening(false);
+
+    // Credit is recorded as they speak but only applied at the end, so a scene the
+    // learner abandons halfway still counts for the words they did manage to use.
+    for (const hit of detectUsedWords(text, targets)) usedIds.current.add(hit.entry.id);
+
     const next: Turn[] = [...turns, { role: 'user', content: text }];
     setTurns(next);
     setDraft('');
@@ -105,23 +185,118 @@ export default function ConversationScreen() {
 
     try {
       const result = await chat(
-        buildMessages(scenario, next),
-        p => { if (alive.current) setPartial(cleanReply(p)); },
+        buildMessages(scenario, next, targets),
+        p => { if (alive.current) setPartial(extractReply(p)); },
+        { schema: REPLY_SCHEMA },
       );
       if (!alive.current) return;
 
-      const reply = cleanReply(result.text);
+      /**
+       * Did the grammar actually run?
+       *
+       * Constrained output always opens with `{`. Anything else means the schema was
+       * dropped somewhere in llama.rn's parameter precedence and the model is free-
+       * forming — the failure that produced runaway thinking prose, and one that is
+       * otherwise invisible until the output is already wrong.
+       */
+      setStructured(result.text.trim().startsWith('{'));
+
+      const { reply, done } = parseTurn(result.text);
       setTurns([...next, { role: 'assistant', content: reply }]);
       setPartial('');
       setMetrics(result.metrics);
-      setPhase('ready');
       if (reply) speakSpanish(reply);
+
+      if (done) void finish([...next, { role: 'assistant', content: reply }]);
+      else setPhase('ready');
     } catch (e) {
       if (!alive.current) return;
       setError(e instanceof Error ? e.message : String(e));
       setPhase('error');
     }
-  }, [draft, turns, scenario, phase]);
+  }, [draft, turns, scenario, phase, targets]);
+
+  // ─── Ending ─────────────────────────────────────────────────────────────────
+
+  /**
+   * Close the scene: bank the vocabulary credit, then ask for corrections.
+   *
+   * SRS credit is applied first and unconditionally. It is the part the learner earned,
+   * and it must not be contingent on a review pass that might fail, be interrupted, or
+   * be slow enough that they close the app before it lands.
+   */
+  const finish = useCallback(async (finalTurns: Turn[]) => {
+    stopSpeaking();
+    abortRecognition();
+    setListening(false);
+    setPhase('finished');
+
+    // Guarded separately from the review. A failure writing to the database must not
+    // take the screen down, and must not stop the summary from rendering.
+    try {
+      setCredit(creditConversation(targets, usedIds.current));
+    } catch (e) {
+      setCredit({ used: [], missed: targets, xp: 0 });
+      console.warn('[conversation] could not record vocabulary credit', e);
+    }
+
+    const said = finalTurns.filter(turn => turn.role === 'user').map(turn => turn.content);
+    if (said.length === 0 || !reviewEnabled) { setCorrections([]); return; }
+
+    /**
+     * Let the completion card paint before the review starts.
+     *
+     * The review is a second full generation immediately after the last reply, on a
+     * context still holding several gigabytes of weights. Yielding first means that if
+     * the device cannot survive it, the learner is at least left looking at their XP and
+     * word summary rather than a half-drawn screen.
+     */
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (!alive.current) return;
+
+    setReviewing(true);
+    try {
+      await stopGeneration();
+      const result = await chat(
+        buildReviewMessages(said),
+        () => { /* nothing to stream: the card appears when the review is complete */ },
+        { schema: REVIEW_SCHEMA, maxTokens: 320, temperature: 0.3 },
+      );
+      if (!alive.current) return;
+      setCorrections(parseReview(result.text));
+    } catch (e) {
+      // A failed review is not worth an error screen — the learner still has their XP
+      // and their word summary, which is the part that matters.
+      console.warn('[conversation] review pass failed', e);
+      if (alive.current) setCorrections([]);
+    } finally {
+      if (alive.current) setReviewing(false);
+    }
+  }, [targets, reviewEnabled]);
+
+  /**
+   * Stop the scene without waiting for the model to decide it is over.
+   *
+   * A learner who is stuck, bored, or out of time should not have to talk their way to a
+   * goodbye — and a small model does sometimes keep the exchange going past its natural
+   * end. Confirmed because it is easy to hit while reaching for the HUD toggle.
+   */
+  const endConversation = () => {
+    Alert.alert(
+      'End conversation?',
+      'You can start it again from the Conversations tab whenever you like.',
+      [
+        { text: 'Keep going', style: 'cancel' },
+        {
+          text: 'End', style: 'destructive',
+          onPress: () => { void stopGeneration().then(() => finish(turns)); },
+        },
+      ],
+    );
+  };
+
+  /** Learner turns only — the opener and the model's replies are not their work. */
+  const learnerTurns = turns.filter(turn => turn.role === 'user').length;
 
   // ─── Fallback ───────────────────────────────────────────────────────────────
 
@@ -133,23 +308,54 @@ export default function ConversationScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+      {/*
+        * `padding` on both platforms rather than only iOS.
+        *
+        * Expo SDK 54 turns on Android edge-to-edge, and under it the window no longer
+        * resizes for the keyboard on its own — so leaving `behavior` undefined left the
+        * composer sitting behind the keyboard. The offset accounts for the bottom inset
+        * SafeAreaView has already applied, which would otherwise be counted twice.
+        */}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === 'android' ? -insets.bottom : 0}
       >
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} hitSlop={12}>
             <Text style={{ color: t.accent, fontSize: fontSize.md, fontWeight: '700' }}>‹ Back</Text>
           </TouchableOpacity>
-          <Text style={{ color: t.text, fontWeight: '800', fontSize: fontSize.md }} numberOfLines={1}>
-            {scenario!.role.replace(/^a /, '').replace(/ in .*$/, '')}
+          <Text style={{ color: t.text, fontWeight: '800', fontSize: fontSize.md, flex: 1, textAlign: 'center' }} numberOfLines={1}>
+            {scenario!.title}
           </Text>
-          <TouchableOpacity onPress={() => setShowHud(v => !v)} hitSlop={12}>
-            <Text style={{ color: showHud ? t.accent : t.muted, fontSize: fontSize.sm }}>📊</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+            <TouchableOpacity onPress={() => setShowHud(v => !v)} hitSlop={12}>
+              <Text style={{ color: showHud ? t.accent : t.muted, fontSize: fontSize.sm }}>📊</Text>
+            </TouchableOpacity>
+            {phase !== 'finished' && (
+              <TouchableOpacity onPress={endConversation} hitSlop={12}>
+                <Text style={{ color: t.muted, fontSize: fontSize.sm, fontWeight: '700' }}>End</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
 
-        {showHud && <DebugHud metrics={metrics} loadMs={lastLoadMs()} phase={phase} />}
+        {showHud && (
+          <>
+            <DebugHud metrics={metrics} loadMs={lastLoadMs()} phase={phase} structured={structured} />
+            <TouchableOpacity
+              onPress={() => setReviewEnabled(v => !v)}
+              style={{
+                paddingHorizontal: spacing.lg, paddingVertical: spacing.xs,
+                backgroundColor: t.bg2, borderBottomWidth: 1, borderBottomColor: t.border,
+              }}
+            >
+              <Text style={{ color: reviewEnabled ? t.accent : t.muted2, fontSize: fontSize.xs }}>
+                end-of-scene review: {reviewEnabled ? 'ON' : 'OFF'} — tap to toggle
+              </Text>
+            </TouchableOpacity>
+          </>
+        )}
 
         <ScrollView
           ref={scrollRef}
@@ -181,6 +387,85 @@ export default function ConversationScreen() {
             />
           )}
 
+          {phase === 'finished' && (
+            <>
+              <View style={styles.finishedBox}>
+                <Text style={{ fontSize: 32, textAlign: 'center' }}>🎉</Text>
+                <Text style={{ color: t.green, fontWeight: '800', fontSize: fontSize.lg, textAlign: 'center' }}>
+                  Conversation complete
+                </Text>
+                <Text style={{ color: t.text2, fontSize: fontSize.sm, textAlign: 'center' }}>
+                  You spoke {learnerTurns} {learnerTurns === 1 ? 'time' : 'times'} in Spanish
+                  {credit && credit.xp > 0 ? ` · +${credit.xp} XP` : ''}
+                </Text>
+              </View>
+
+              {credit && (credit.used.length > 0 || credit.missed.length > 0) && (
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>YOUR REVISION WORDS</Text>
+                  {credit.used.map(w => (
+                    <View key={w.entry.id} style={styles.wordRow}>
+                      <Text style={{ color: t.green, fontSize: fontSize.md }}>✓</Text>
+                      <Text style={{ color: t.text, fontWeight: '700', fontSize: fontSize.md }}>{w.es}</Text>
+                      <Text style={{ color: t.muted, fontSize: fontSize.sm, flex: 1 }}>{w.en}</Text>
+                    </View>
+                  ))}
+                  {credit.missed.map(w => (
+                    <View key={w.entry.id} style={styles.wordRow}>
+                      <Text style={{ color: t.muted2, fontSize: fontSize.md }}>○</Text>
+                      <Text style={{ color: t.muted, fontWeight: '600', fontSize: fontSize.md }}>{w.es}</Text>
+                      <Text style={{ color: t.muted2, fontSize: fontSize.sm, flex: 1 }}>{w.en}</Text>
+                    </View>
+                  ))}
+                  <Text style={{ color: t.muted2, fontSize: fontSize.xs }}>
+                    Ticked words counted as recall practice and moved your review schedule.
+                  </Text>
+                </View>
+              )}
+
+              {reviewing && (
+                <View style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: spacing.md }]}>
+                  <ActivityIndicator color={t.accent} />
+                  <Text style={{ color: t.muted, fontSize: fontSize.sm }}>Checking what you wrote…</Text>
+                </View>
+              )}
+
+              {corrections && corrections.length > 0 && (
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>THINGS TO LOOK AT</Text>
+                  {corrections.map((c, i) => (
+                    <View key={i} style={{ gap: 2 }}>
+                      <Text style={{ color: t.red, fontSize: fontSize.sm, textDecorationLine: 'line-through' }}>
+                        {c.original}
+                      </Text>
+                      <Text style={{ color: t.green, fontSize: fontSize.md, fontWeight: '700' }}>{c.corrected}</Text>
+                      <Text style={{ color: t.muted, fontSize: fontSize.sm }}>{c.note}</Text>
+                    </View>
+                  ))}
+                  <Text style={{ color: t.muted2, fontSize: fontSize.xs }}>
+                    Suggested by the on-device model. It is small, so treat these as hints rather than
+                    corrections from a teacher.
+                  </Text>
+                </View>
+              )}
+
+              {corrections && corrections.length === 0 && !reviewing && (
+                <View style={styles.card}>
+                  <Text style={{ color: t.text2, fontSize: fontSize.sm }}>
+                    No clear mistakes spotted in what you wrote. 🎯
+                  </Text>
+                </View>
+              )}
+
+              <TouchableOpacity
+                style={{ backgroundColor: t.accent, borderRadius: radius.lg, padding: spacing.md }}
+                onPress={() => router.back()}
+              >
+                <Text style={{ color: '#fff', fontWeight: '800', textAlign: 'center' }}>Finish</Text>
+              </TouchableOpacity>
+            </>
+          )}
+
           {phase === 'error' && (
             <View style={styles.errorBox}>
               <Text style={{ color: t.red, fontSize: fontSize.sm, fontWeight: '700', marginBottom: 4 }}>
@@ -191,31 +476,48 @@ export default function ConversationScreen() {
           )}
         </ScrollView>
 
-        <View style={styles.composer}>
-          <TextInput
-            style={styles.input}
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Escribe en español…"
-            placeholderTextColor={t.muted2}
-            editable={phase === 'ready'}
-            multiline
-            onSubmitEditing={send}
-          />
-          {phase === 'generating' ? (
-            <TouchableOpacity style={[styles.sendBtn, { backgroundColor: t.surface3 }]} onPress={stopGeneration}>
-              <Text style={{ color: t.text, fontWeight: '800' }}>■</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              style={[styles.sendBtn, { opacity: draft.trim() && phase === 'ready' ? 1 : 0.4 }]}
-              onPress={send}
-              disabled={!draft.trim() || phase !== 'ready'}
-            >
-              <Text style={{ color: '#fff', fontWeight: '800' }}>↑</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        {phase !== 'finished' && (
+          <View style={styles.composer}>
+            {speechRecognitionAvailable && (
+              <TouchableOpacity
+                style={[
+                  styles.micBtn,
+                  listening && { backgroundColor: t.red, borderColor: t.red },
+                  phase !== 'ready' && !listening && { opacity: 0.4 },
+                ]}
+                onPress={toggleListening}
+                disabled={phase !== 'ready' && !listening}
+              >
+                <Text style={{ fontSize: 18 }}>{listening ? '⏹' : '🎙'}</Text>
+              </TouchableOpacity>
+            )}
+
+            <TextInput
+              style={styles.input}
+              value={draft}
+              onChangeText={setDraft}
+              placeholder={listening ? 'Escuchando…' : 'Escribe o habla en español…'}
+              placeholderTextColor={t.muted2}
+              editable={phase === 'ready'}
+              multiline
+              onSubmitEditing={send}
+            />
+
+            {phase === 'generating' ? (
+              <TouchableOpacity style={[styles.sendBtn, { backgroundColor: t.surface3 }]} onPress={() => void stopGeneration()}>
+                <Text style={{ color: t.text, fontWeight: '800' }}>■</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.sendBtn, { opacity: draft.trim() && phase === 'ready' ? 1 : 0.4 }]}
+                onPress={send}
+                disabled={!draft.trim() || phase !== 'ready'}
+              >
+                <Text style={{ color: '#fff', fontWeight: '800' }}>↑</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -259,8 +561,8 @@ function Bubble({ turn, pending, onReplay }: {
  * turns and watch tokens/sec fall. A single cold measurement from a console will look
  * fine and tell you nothing about turn ten.
  */
-function DebugHud({ metrics, loadMs, phase }: {
-  metrics: GenerationMetrics | null; loadMs: number; phase: Phase;
+function DebugHud({ metrics, loadMs, phase, structured }: {
+  metrics: GenerationMetrics | null; loadMs: number; phase: Phase; structured: boolean | null;
 }) {
   const t = useTheme();
 
@@ -281,6 +583,7 @@ function DebugHud({ metrics, loadMs, phase }: {
       {cell('first tok', metrics ? `${metrics.timeToFirstTokenMs}ms` : '—')}
       {cell('tok/s', metrics ? metrics.tokensPerSecond.toFixed(1) : '—')}
       {cell('ctx', metrics ? `${metrics.promptTokens}` : '—')}
+      {cell('json', structured === null ? '—' : structured ? '✓' : '✗ FREE')}
       {cell('state', phase)}
     </View>
   );
@@ -340,9 +643,28 @@ function makeStyles(t: ReturnType<typeof useTheme>) {
       width: 44, height: 44, borderRadius: radius.full,
       backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center',
     },
+    micBtn: {
+      width: 44, height: 44, borderRadius: radius.full,
+      backgroundColor: t.surface, borderWidth: 1, borderColor: t.border,
+      alignItems: 'center', justifyContent: 'center',
+    },
     errorBox: {
       backgroundColor: t.redSoft, borderColor: t.red, borderWidth: 1,
       borderRadius: radius.lg, padding: spacing.md,
+    },
+    finishedBox: {
+      backgroundColor: t.greenSoft, borderColor: t.green, borderWidth: 1,
+      borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm,
+    },
+    card: {
+      backgroundColor: t.surface, borderColor: t.border, borderWidth: 1,
+      borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md,
+    },
+    cardTitle: {
+      color: t.muted, fontSize: fontSize.xs, fontWeight: '700', letterSpacing: 1,
+    },
+    wordRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     },
   });
 }

@@ -169,11 +169,17 @@ export interface ChatResult {
 export async function chat(
   messages: ChatMessage[],
   onToken: (partial: string) => void,
-  options: { maxTokens?: number; temperature?: number; stop?: string[] } = {},
+  options: {
+    maxTokens?: number;
+    temperature?: number;
+    stop?: string[];
+    /** JSON schema the reply must satisfy. Enforced by grammar, not by instruction. */
+    schema?: object;
+  } = {},
 ): Promise<ChatResult> {
   if (!native || !_context) throw new Error('Model is not loaded.');
 
-  const { maxTokens = 160, temperature = 0.7, stop = [] } = options;
+  const { maxTokens = 96, temperature = 0.7, stop = [], schema } = options;
 
   const started = Date.now();
   let firstTokenAt = 0;
@@ -184,13 +190,57 @@ export async function chat(
       messages,
       n_predict:   maxTokens,
       temperature,
-      // A learner turn should stop at the end of the reply. Without these the model
-      // happily writes the learner's next line too, and plays both sides of the scene.
+
+      /**
+       * Jinja is mandatory: Gemma's template is not one llama.cpp can format natively,
+       * and turning it off fails the call outright with "this custom template is not
+       * supported". So the thinking has to be stopped from inside the jinja path.
+       *
+       * `enable_thinking` alone is not enough. llama.rn lets the chat template overwrite
+       * `thinking_forced_open` *after* our value is set, so a template that opens a
+       * reasoning block does so regardless of what we asked for — and the block is
+       * emitted before any grammar applies, which is how deliberation ends up on screen
+       * looking like dialogue.
+       *
+       * `thinking_budget_tokens` is the lever that survives. It is never overwritten by
+       * the template, and the native side pairs it with the `thinking_end_tag` the
+       * template itself supplies — so a budget of zero force-closes the reasoning block
+       * immediately, using the correct end tag for whichever GGUF is loaded, without us
+       * having to know that tag in advance.
+       */
+      jinja:                   true,
+      enable_thinking:         false,
+      chat_template_kwargs:    { enable_thinking: false },
+      thinking_budget_tokens:  0,
+      reasoning_format:        'auto',
+
+      /**
+       * Structure enforced by grammar rather than instruction.
+       *
+       * A stop sequence can only react once the model has already written something
+       * wrong. Constrained sampling makes the wrong token unavailable in the first
+       * place, so the model cannot open with "Sure! Here's a reply:", narrate stage
+       * directions, or continue into the learner's next line — the failure modes a 2B
+       * model returns to no matter how firmly the prompt forbids them.
+       */
+      ...(schema ? { response_format: { type: 'json_schema' as const, json_schema: { schema, strict: true } } } : {}),
+
+      // Backstop for templates that slip through the grammar.
       stop: ['</s>', '<end_of_turn>', '<|im_end|>', 'Tú:', 'You:', ...stop],
     },
     (data: TokenData) => {
+      // Deliberation is not dialogue. With `reasoning_format: 'auto'` it arrives on its
+      // own field, so dropping those deltas keeps it off screen even when a template
+      // ignores every flag above.
+      if (data.reasoning_content) return;
+
+      const piece = data.content ?? data.token;
+      if (!piece) return;
+
+      // Measured from the first *visible* token, so the HUD reports what the learner
+      // waits for rather than when the model started thinking to itself.
       if (!firstTokenAt) firstTokenAt = Date.now();
-      text += data.token;
+      text += piece;
       onToken(text);
     },
   );

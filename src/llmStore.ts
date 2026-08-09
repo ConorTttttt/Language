@@ -127,11 +127,17 @@ export type InstallResult =
   | { status: 'error'; message: string };
 
 /**
- * Let the learner pick a GGUF and copy it into app storage.
+ * Let the learner pick a GGUF and place it in app storage.
  *
- * Copying several gigabytes takes a while and briefly needs room for both copies at
- * once, so free space is checked up front — running out mid-copy would otherwise leave a
- * truncated file that llama.cpp rejects with an opaque error much later.
+ * Two hops, and the split is forced by Android rather than chosen. The picker hands back
+ * a `content://` URI owned by the Downloads provider, and expo-file-system refuses
+ * `copy`/`move` on those outright — both resolve an underlying java.io.File, which a
+ * content URI does not have. Only the picker's own native code can read through the
+ * content resolver, so `copyToCacheDirectory` is what actually gets the bytes out.
+ *
+ * From cache we then *move* rather than copy. Cache and documents both live on the app's
+ * internal volume, so the move is a rename: instant, and it avoids holding two copies of
+ * a multi-gigabyte file at once.
  */
 export async function installModelFromPicker(): Promise<InstallResult> {
   let picked;
@@ -140,7 +146,7 @@ export async function installModelFromPicker(): Promise<InstallResult> {
       // GGUF has no registered MIME type; the picker must show everything or the file
       // the learner just downloaded will be greyed out and unselectable.
       type: '*/*',
-      copyToCacheDirectory: false,
+      copyToCacheDirectory: true,
     });
   } catch (e) {
     return { status: 'error', message: describe(e) };
@@ -160,13 +166,17 @@ export async function installModelFromPicker(): Promise<InstallResult> {
   }
 
   const source = new File(asset.uri);
-  const bytes  = asset.size ?? source.size ?? 0;
 
-  const free = Paths.availableDiskSpace ?? 0;
-  if (bytes > 0 && free > 0 && free < bytes * 1.1) {
+  // The picker has already staged the file in our cache, so this is the real size on
+  // disk rather than the provider's claim about it. A short file here means the copy out
+  // of Downloads was truncated — better to say so now than to let llama.cpp fail later
+  // with nothing more useful than "unable to load model".
+  const bytes = source.size ?? asset.size ?? 0;
+  if (bytes > 0 && bytes < 100 * 1024 * 1024) {
+    source.delete();
     return {
       status: 'error',
-      message: `Not enough free space. ${formatBytes(bytes)} needed, ${formatBytes(free)} available.`,
+      message: `“${label}” is only ${formatBytes(bytes)}. That is too small to be model weights — if it came from Hugging Face, the download may have saved the pointer file instead of the real file.`,
     };
   }
 
@@ -179,12 +189,26 @@ export async function installModelFromPicker(): Promise<InstallResult> {
     for (const existing of dir.list()) existing.delete();
 
     const target = new File(dir, sanitise(label));
-    source.copy(target);
+
+    // A rename when cache and documents share a volume, which on Android they do. The
+    // fallback covers any device that splits them, at the cost of needing room for a
+    // second copy.
+    try {
+      source.move(target);
+    } catch {
+      source.copy(target);
+      try { source.delete(); } catch { /* cache is the OS's to reclaim */ }
+    }
+
+    const installed = new File(dir, sanitise(label));
+    if (!installed.exists) {
+      return { status: 'error', message: 'The model file did not survive the move into app storage.' };
+    }
 
     const model: InstalledModel = {
-      path:  target.uri,
+      path:  installed.uri,
       label,
-      bytes: target.size ?? bytes,
+      bytes: installed.size ?? bytes,
     };
 
     setLlmSetting('model_path',  model.path);

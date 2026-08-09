@@ -85,6 +85,9 @@ export default function VerbsScreen() {
   const statusColour = (s: FeatureStatus) =>
     s === 'mastered' ? t.green : s === 'developing' ? t.yellow : s === 'available' ? t.accent : t.muted;
 
+  /** Mirrors what `buildMixedSession` will actually draw from, so the card never lies. */
+  const unlockedCount = rows.filter(r => r.state.status !== 'locked' && r.prerequisitesMet).length;
+
   const byStage = rows.reduce<Record<number, FeatureQueueRow[]>>((acc, r) => {
     const st = r.feature.developmental_stage.stage;
     (acc[st] ??= []).push(r);
@@ -105,6 +108,50 @@ export default function VerbsScreen() {
           <View style={[styles.section, { borderColor: t.red }]}>
             <Text style={{ color: t.red, fontSize: fontSize.sm }}>{error}</Text>
           </View>
+        )}
+
+        {/*
+          * Meaning practice, ahead of the conjugation work.
+          *
+          * Always offered: knowing what `comer` means is not gated by tense mastery, and
+          * it is the prerequisite the rest of this tab silently assumes. The screen
+          * handles its own empty state, so no count is needed here.
+          */}
+        <TouchableOpacity
+          style={styles.meaningBtn}
+          onPress={() => router.push('/verb-meanings' as never)}
+          activeOpacity={0.85}
+        >
+          <Text style={{ fontSize: 26 }}>📖</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: t.text, fontWeight: '800', fontSize: fontSize.md }}>Verb Meanings</Text>
+            <Text style={{ color: t.muted, fontSize: fontSize.sm }}>
+              What does it mean? Infinitives only — no conjugation.
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        {/*
+          * Interleaved practice.
+          *
+          * Only offered once two features are unlocked, since mixing needs something to
+          * mix. Placed above the per-feature list because for a learner who has more
+          * than one tense open, this is the harder and more honest test of the two.
+          */}
+        {unlockedCount >= 2 && (
+          <TouchableOpacity
+            style={styles.mixedBtn}
+            onPress={() => router.push({ pathname: '/morphology-session', params: { mixed: '1' } } as never)}
+            activeOpacity={0.85}
+          >
+            <Text style={{ fontSize: 26 }}>🎲</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: fontSize.md }}>Mixed Review</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: fontSize.sm }}>
+                All {unlockedCount} unlocked tenses shuffled together — no guessing from the run.
+              </Text>
+            </View>
+          </TouchableOpacity>
         )}
 
         {rows.length === 0 && !error && (
@@ -290,6 +337,15 @@ function makeStyles(t: ReturnType<typeof useTheme>) {
     },
     sectionTitle: {
       color: t.muted, fontSize: fontSize.xs, fontWeight: '800', letterSpacing: 1,
+    },
+    mixedBtn: {
+      backgroundColor: t.accent, borderRadius: radius.lg, padding: spacing.lg,
+      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    },
+    meaningBtn: {
+      backgroundColor: t.surface, borderRadius: radius.lg, padding: spacing.lg,
+      borderWidth: 1, borderColor: t.border,
+      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     },
     startBtn: {
       backgroundColor: t.accent, borderRadius: radius.md,
