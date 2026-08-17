@@ -135,7 +135,8 @@ export default function AcquisitionResultsScreen() {
           </View>
         )}
 
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => router.replace('/learn' as never)}>
+        {/* The learning hub moved to the tab root when it became the landing screen. */}
+        <TouchableOpacity style={styles.primaryBtn} onPress={() => router.replace('/' as never)}>
           <Text style={{ color: '#fff', fontWeight: '800', fontSize: fontSize.md }}>Back to dashboard</Text>
         </TouchableOpacity>
       </ScrollView>

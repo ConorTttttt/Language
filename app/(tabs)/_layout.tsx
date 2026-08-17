@@ -18,14 +18,13 @@ export default function TabLayout() {
         tabBarLabelStyle:     { fontSize: 11, fontWeight: '600', marginBottom: 6 },
       }}
     >
-      <Tabs.Screen name="index"         options={{ title: 'Home',          tabBarIcon: ({ color }) => <TabIcon emoji="🏠" color={color} /> }} />
-      <Tabs.Screen name="practice"      options={{ title: 'Practice',      tabBarIcon: ({ color }) => <TabIcon emoji="🎯" color={color} /> }} />
-      <Tabs.Screen name="conversations" options={{ title: 'Conversations', tabBarIcon: ({ color }) => <TabIcon emoji="💬" color={color} /> }} />
-      <Tabs.Screen name="vocabulary"    options={{ title: 'Vocabulary',    tabBarIcon: ({ color }) => <TabIcon emoji="📖" color={color} /> }} />
-      <Tabs.Screen name="verbs"         options={{ title: 'Verbs',         tabBarIcon: ({ color }) => <TabIcon emoji="🔤" color={color} /> }} />
-      <Tabs.Screen name="settings"      options={{ title: 'Settings',      tabBarIcon: ({ color }) => <TabIcon emoji="⚙️" color={color} /> }} />
-      <Tabs.Screen name="learn"             options={{ title: 'Learn',         tabBarIcon: ({ color }) => <TabIcon emoji="🧠" color={color} /> }} />
+      {/* `index` is the learning session hub — it is both the landing route and the
+          primary action, so it carries the home icon rather than a separate dashboard. */}
+      <Tabs.Screen name="index"             options={{ title: 'Learn',         tabBarIcon: ({ color }) => <TabIcon emoji="🏠" color={color} /> }} />
       <Tabs.Screen name="acquisition-vocab" options={{ title: 'Constructions', tabBarIcon: ({ color }) => <TabIcon emoji="🔬" color={color} /> }} />
+      <Tabs.Screen name="verbs"             options={{ title: 'Verbs',         tabBarIcon: ({ color }) => <TabIcon emoji="🔤" color={color} /> }} />
+      <Tabs.Screen name="conversations"     options={{ title: 'Conversations', tabBarIcon: ({ color }) => <TabIcon emoji="💬" color={color} /> }} />
+      <Tabs.Screen name="settings"          options={{ title: 'Settings',      tabBarIcon: ({ color }) => <TabIcon emoji="⚙️" color={color} /> }} />
     </Tabs>
   );
 }
