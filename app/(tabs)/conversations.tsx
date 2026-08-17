@@ -1,7 +1,7 @@
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme, spacing, fontSize, radius } from '../../src/theme';
+import { useTheme, spacing, fontSize, radius, elevation } from '../../src/theme';
 import { listScenarios, type Scenario } from '../../src/conversationPrompt';
 
 const CEFR_COLORS: Record<string, string> = {
@@ -28,7 +28,7 @@ export default function ConversationsScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
-        <Text style={{ color: t.text, fontSize: fontSize.xl, fontWeight: '900' }}>💬 Talk</Text>
+        <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>Talk</Text>
         <Text style={{ color: t.muted, fontSize: fontSize.sm, marginTop: -8 }}>Real-world speaking practice</Text>
 
         {conversations.map(conv => (
@@ -76,10 +76,11 @@ function makeStyles(t: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     card: {
       backgroundColor: t.surface,
-      borderRadius:    radius.lg,
+      borderRadius:    radius.xl,
       padding:         spacing.lg,
       borderWidth:     1,
       borderColor:     t.border,
+      ...elevation.card,
     },
   });
 }

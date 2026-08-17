@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import { File } from 'expo-file-system';
-import { useTheme, spacing, fontSize, radius } from '../../src/theme';
+import { useTheme, spacing, fontSize, radius, elevation } from '../../src/theme';
 import { getFeatureQueue } from '../../src/morphologyEngine';
 import { importMorphologyDocs } from '../../src/morphologyDb';
 import { writeMorphologyExport } from '../../src/morphologyExport';
@@ -98,7 +98,7 @@ export default function VerbsScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <View>
-          <Text style={{ color: t.text, fontSize: fontSize.xl, fontWeight: '900' }}>🔤 Verbs</Text>
+          <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>Verbs</Text>
           <Text style={{ color: t.muted, fontSize: fontSize.sm, marginTop: 2 }}>
             Decode who acted and when, from the verb form alone.
           </Text>
@@ -332,20 +332,23 @@ function Metric({ label, value, t }: { label: string; value: number; t: ReturnTy
 function makeStyles(t: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     section: {
-      backgroundColor: t.surface, borderRadius: radius.lg, padding: spacing.lg,
+      backgroundColor: t.surface, borderRadius: radius.xl, padding: spacing.lg,
       borderWidth: 1, borderColor: t.border,
+      ...elevation.card,
     },
     sectionTitle: {
       color: t.muted, fontSize: fontSize.xs, fontWeight: '800', letterSpacing: 1,
     },
     mixedBtn: {
-      backgroundColor: t.accent, borderRadius: radius.lg, padding: spacing.lg,
+      backgroundColor: t.accent, borderRadius: radius.xl, padding: spacing.lg,
       flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+      ...elevation.raised,
     },
     meaningBtn: {
-      backgroundColor: t.surface, borderRadius: radius.lg, padding: spacing.lg,
+      backgroundColor: t.surface, borderRadius: radius.xl, padding: spacing.lg,
       borderWidth: 1, borderColor: t.border,
       flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+      ...elevation.card,
     },
     startBtn: {
       backgroundColor: t.accent, borderRadius: radius.md,

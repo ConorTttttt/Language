@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme, spacing, fontSize, radius, type Theme } from '../../src/theme';
+import { useTheme, spacing, fontSize, radius, elevation, type Theme } from '../../src/theme';
 import {
   getAllConstructions, getComponentStates, getExamples,
   type AcqComponent, type AcqConstruction, type AcqExample,
@@ -72,7 +72,7 @@ export default function AcquisitionVocabScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: t.text, fontSize: fontSize.xl, fontWeight: '900' }}>📖 Words</Text>
+        <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>Words</Text>
 
         <TextInput
           value={query}
@@ -265,8 +265,9 @@ function NoteBox({ colour, title, body, t }: { colour: string; title: string; bo
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     section: {
-      backgroundColor: t.surface, borderRadius: radius.lg, padding: spacing.lg,
+      backgroundColor: t.surface, borderRadius: radius.xl, padding: spacing.lg,
       borderWidth: 1, borderColor: t.border,
+      ...elevation.card,
     },
   });
 }

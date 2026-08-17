@@ -5,7 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { writeVocabExport, type ExportMode } from '../../src/export';
-import { useTheme, spacing, fontSize, radius } from '../../src/theme';
+import { useTheme, spacing, fontSize, radius, elevation } from '../../src/theme';
 import { importVocabBatch, getAllEntries } from '../../src/vocab';
 import type { ImportEntry, ImportStats } from '../../src/vocab';
 import { llmAvailable, LLM_UNAVAILABLE_MESSAGE } from '../../src/llm';
@@ -148,7 +148,7 @@ export default function SettingsScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
 
-        <Text style={{ color: t.text, fontSize: fontSize.xl, fontWeight: '900' }}>⚙️ Settings</Text>
+        <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>Settings</Text>
 
         {/* Vocabulary Import */}
         <View style={styles.section}>
@@ -321,11 +321,12 @@ function makeStyles(t: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     section: {
       backgroundColor: t.surface,
-      borderRadius:    radius.lg,
+      borderRadius:    radius.xl,
       padding:         spacing.lg,
       borderWidth:     1,
       borderColor:     t.border,
       gap:             spacing.md,
+      ...elevation.card,
     },
     sectionTitle: {
       color:         t.muted,
@@ -340,11 +341,12 @@ function makeStyles(t: ReturnType<typeof useTheme>) {
     },
     importBtn: {
       backgroundColor: t.accent,
-      borderRadius:    radius.lg,
+      borderRadius:    radius.xl,
       padding:         spacing.lg,
       flexDirection:   'row',
       alignItems:      'center',
       gap:             spacing.md,
+      ...elevation.raised,
     },
   });
 }

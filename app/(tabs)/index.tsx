@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme, spacing, fontSize, radius, type Theme } from '../../src/theme';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useTheme, spacing, fontSize, radius, elevation, type Theme } from '../../src/theme';
 import {
   computeRetrievabilityForAll, lifecycleBreakdown, stabilityDistribution,
   latencyByComponent, phonologicalHotspots, listeningTrend, dueCount, speechParkedCount,
@@ -60,14 +61,43 @@ export default function HomeScreen() {
 
   const styles = makeStyles(t);
 
+  /**
+   * Headline progress, over memory components rather than words.
+   *
+   * A word is not one thing to remember but up to six — meaning, form, spelling, sound
+   * and so on — and they mature independently. Counting words "done" would jump to 100%
+   * while most of what the scheduler tracks was still unlearned. `locked` components are
+   * included in the denominator because they are work not yet started, not work absent.
+   */
+  const counts = [lifecycle?.words, lifecycle?.chunks].filter(Boolean) as LifecycleBreakdown[];
+  const learned = counts.reduce((n, c) => n + c.review + c.dormant, 0);
+  const tracked = counts.reduce((n, c) => n + c.learning + c.review + c.dormant + c.locked, 0);
+  const progressPct = tracked > 0 ? Math.round((learned / tracked) * 100) : 0;
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
-        <View>
-          <Text style={{ color: t.text, fontSize: fontSize.xl, fontWeight: '900' }}>🧠 Learn</Text>
-          <Text style={{ color: t.muted, fontSize: fontSize.sm, marginTop: 2 }}>
-            {total} construction{total === 1 ? '' : 's'} · {due} component{due === 1 ? '' : 's'} due
+        {/* ── Masthead ────────────────────────────────────────────── */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>
+            Learn
           </Text>
+          {/*
+            * Where a habit app would put a streak.
+            *
+            * This screen documents why it has no streak — attendance is not acquisition —
+            * so the slot shows what is actually actionable instead: how much is due.
+            */}
+          <View style={[styles.chip, due > 0 && { backgroundColor: t.accentSoft, borderColor: t.accent }]}>
+            <Ionicons
+              name={due > 0 ? 'flame' : 'checkmark-circle'}
+              size={15}
+              color={due > 0 ? t.accent : t.green}
+            />
+            <Text style={{ color: due > 0 ? t.accent : t.green, fontWeight: '800', fontSize: fontSize.sm }}>
+              {due > 0 ? `${due} due` : 'All caught up'}
+            </Text>
+          </View>
         </View>
 
         {error && (
@@ -80,28 +110,69 @@ export default function HomeScreen() {
           <View style={styles.section}>
             <Text style={{ color: t.text, fontWeight: '700', fontSize: fontSize.md }}>Nothing imported yet</Text>
             <Text style={{ color: t.muted, fontSize: fontSize.sm, marginTop: 4 }}>
-              Import a batch file to begin. Each construction starts with its semantic
-              component only — the other five unlock as that one strengthens.
+              Import a batch file to begin. Each word starts with its meaning only — the
+              other five memory components unlock as that one strengthens.
             </Text>
           </View>
         )}
 
-        {/* ── Actions ─────────────────────────────────────────────── */}
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        {/* ── Today's session ─────────────────────────────────────── */}
+        <View style={styles.hero}>
+          <View style={styles.heroBadge}>
+            <Text style={{ color: t.accent, fontSize: fontSize.xs, fontWeight: '800', letterSpacing: 0.8 }}>
+              TODAY&apos;S SESSION
+            </Text>
+          </View>
+
+          <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>
+            {due > 0 ? `${due} due to review` : total > 0 ? 'Nothing due' : 'No words yet'}
+          </Text>
+          <Text style={{ color: t.muted, fontSize: fontSize.sm }}>
+            {total} word{total === 1 ? '' : 's'} · {learned} learned
+          </Text>
+
+          <View style={{ gap: 6, marginTop: spacing.xs }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ color: t.muted, fontSize: fontSize.xs, fontWeight: '700' }}>Overall progress</Text>
+              <Text style={{ color: t.text, fontSize: fontSize.xs, fontWeight: '800' }}>{progressPct}%</Text>
+            </View>
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${progressPct}%` }]} />
+            </View>
+          </View>
+
           <TouchableOpacity
-            style={[styles.primaryBtn, { flex: 1, opacity: total === 0 ? 0.5 : 1 }]}
+            style={[styles.primaryBtn, { opacity: total === 0 ? 0.5 : 1 }]}
             disabled={total === 0}
             onPress={() => router.push('/acquisition-session' as never)}
+            activeOpacity={0.85}
           >
-            <Text style={{ color: '#fff', fontWeight: '800', fontSize: fontSize.md }}>Start Session →</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.section, { flex: 1, alignItems: 'center', justifyContent: 'center' }]}
-            onPress={() => router.push('/acquisition-import' as never)}
-          >
-            <Text style={{ color: t.accent, fontWeight: '800', fontSize: fontSize.md }}>📂 Import</Text>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: fontSize.lg }}>
+              {due > 0 ? 'Continue Learning' : 'Practise Anyway'}
+            </Text>
+            <Ionicons name="arrow-forward" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
+
+        {/* ── Import ──────────────────────────────────────────────── */}
+        <TouchableOpacity
+          style={styles.contrastCard}
+          onPress={() => router.push('/acquisition-import' as never)}
+          activeOpacity={0.85}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <Ionicons name="download-outline" size={18} color={t.accent} />
+            <Text style={{ color: t.contrastText, fontWeight: '800', fontSize: fontSize.md }}>
+              Add vocabulary
+            </Text>
+          </View>
+          <Text style={{ color: 'rgba(242,244,251,0.65)', fontSize: fontSize.sm }}>
+            Import a batch file to bring in new words and chunks.
+          </Text>
+          <View style={styles.contrastBtn}>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: fontSize.md }}>Import</Text>
+          </View>
+        </TouchableOpacity>
 
         {/* ── Speaking exercises ──────────────────────────────────── */}
         <TouchableOpacity
@@ -309,15 +380,53 @@ function BarRow({ label, value, max, display, colour, t }: {
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     section: {
-      backgroundColor: t.surface, borderRadius: radius.lg, padding: spacing.lg,
+      backgroundColor: t.surface, borderRadius: radius.xl, padding: spacing.lg,
       borderWidth: 1, borderColor: t.border,
+      ...elevation.card,
     },
     sectionTitle: {
       color: t.muted, fontSize: fontSize.xs, fontWeight: '800', letterSpacing: 1,
     },
+    /** The one card per screen that is allowed to shout. */
+    hero: {
+      backgroundColor: t.surface, borderRadius: radius.xxl, padding: spacing.xl,
+      borderWidth: 1, borderColor: t.border, gap: spacing.sm,
+      ...elevation.raised,
+    },
+    heroBadge: {
+      alignSelf: 'flex-start', backgroundColor: t.accentSoft,
+      borderRadius: radius.full, paddingHorizontal: spacing.md, paddingVertical: 5,
+    },
+    chip: {
+      flexDirection: 'row', alignItems: 'center', gap: 6,
+      backgroundColor: t.surface, borderWidth: 1, borderColor: t.border,
+      borderRadius: radius.full, paddingHorizontal: spacing.md, paddingVertical: 7,
+      ...elevation.card,
+    },
+    track: {
+      height: 10, borderRadius: radius.full, backgroundColor: t.surface3, overflow: 'hidden',
+    },
+    fill: {
+      height: '100%', borderRadius: radius.full, backgroundColor: t.green,
+    },
+    /**
+     * The dark panel. One per screen at most — it works by being the only thing on the
+     * page that inverts, and a second would cancel the first.
+     */
+    contrastCard: {
+      backgroundColor: t.contrast, borderRadius: radius.xxl, padding: spacing.xl,
+      gap: spacing.sm, ...elevation.raised,
+    },
+    contrastBtn: {
+      backgroundColor: t.accent, borderRadius: radius.lg,
+      paddingVertical: spacing.md, alignItems: 'center', marginTop: spacing.xs,
+    },
     primaryBtn: {
       backgroundColor: t.accent, borderRadius: radius.lg,
-      paddingVertical: spacing.lg, alignItems: 'center', justifyContent: 'center',
+      paddingVertical: spacing.lg, marginTop: spacing.xs,
+      flexDirection: 'row', gap: spacing.sm,
+      alignItems: 'center', justifyContent: 'center',
+      ...elevation.card,
     },
     row: {
       flexDirection: 'row', alignItems: 'center', paddingVertical: 5,
