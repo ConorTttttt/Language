@@ -28,7 +28,7 @@ export default function ConversationsScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
-        <Text style={{ color: t.text, fontSize: fontSize.xl, fontWeight: '900' }}>💬 Conversations</Text>
+        <Text style={{ color: t.text, fontSize: fontSize.xl, fontWeight: '900' }}>💬 Talk</Text>
         <Text style={{ color: t.muted, fontSize: fontSize.sm, marginTop: -8 }}>Real-world speaking practice</Text>
 
         {conversations.map(conv => (

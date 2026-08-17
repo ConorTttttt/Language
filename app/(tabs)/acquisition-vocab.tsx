@@ -72,7 +72,7 @@ export default function AcquisitionVocabScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: t.text, fontSize: fontSize.xl, fontWeight: '900' }}>🔬 Constructions</Text>
+        <Text style={{ color: t.text, fontSize: fontSize.xl, fontWeight: '900' }}>📖 Words</Text>
 
         <TextInput
           value={query}

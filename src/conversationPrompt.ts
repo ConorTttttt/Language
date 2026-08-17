@@ -14,7 +14,7 @@ import type { ChatMessage } from './llm';
 export interface Scenario {
   id: string;
 
-  // ── Presentation: the card in the Conversations tab, and the chat header ──
+  // ── Presentation: the card in the Talk tab, and the chat header ──
   /** Short name. Used on the card and as the chat screen's title. */
   title: string;
   /** One line on the card describing what the learner will do. */
@@ -40,7 +40,7 @@ export interface Scenario {
 /**
  * Every conversation the app offers, keyed by the id routes carry.
  *
- * The single source of truth: the Conversations tab renders its cards from this map
+ * The single source of truth: the Talk tab renders its cards from this map
  * rather than keeping a parallel list. Two hardcoded lists would drift, and the failure
  * is quiet — a card with no scenario silently falls back to the unavailable screen, and
  * a scenario with no card is simply unreachable.
@@ -89,7 +89,7 @@ export function getScenario(id: string | undefined): Scenario | null {
   return SCENARIOS[id] ?? null;
 }
 
-/** Every scenario, in a stable order, for listing in the Conversations tab. */
+/** Every scenario, in a stable order, for listing in the Talk tab. */
 export function listScenarios(): Scenario[] {
   return Object.values(SCENARIOS);
 }

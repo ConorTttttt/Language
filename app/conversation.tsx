@@ -284,7 +284,7 @@ export default function ConversationScreen() {
   const endConversation = () => {
     Alert.alert(
       'End conversation?',
-      'You can start it again from the Conversations tab whenever you like.',
+      'You can start it again from the Talk tab whenever you like.',
       [
         { text: 'Keep going', style: 'cancel' },
         {
