@@ -1,47 +1,72 @@
 import { Tabs } from 'expo-router';
-import { useColorScheme } from 'react-native';
+import { Animated } from 'react-native';
+import { BottomTabBar } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { dark, light, radius, spacing } from '../../src/theme';
+import { TAB_BAR_HEIGHT, TabBarChromeProvider, useTabBarChrome } from '../../src/components/TabBarChrome';
+import { spacing, useTheme } from '../../src/theme';
 
 /**
  * Tab bar.
  *
- * The active tab is marked by a filled pill behind its icon and label rather than by
- * colour alone, which survives being glanced at and does not rely on the user
- * distinguishing two tints of the same hue.
+ * The bar floats over the screens on a 90%-opaque background, and slides out of the way
+ * when you scroll down into content — see `TabBarChrome`, which owns both the animation
+ * and the padding the screens need in exchange.
  *
- * Icons are vector rather than emoji for exactly that reason: emoji cannot be tinted, so
- * they stay full-colour on top of the active pill and fight it. These take the active
- * tint like the label does.
+ * The active tab is marked by the icon itself lighting up in the accent colour and
+ * filling in from its outline form. Two signals, neither of which is a block of colour
+ * behind the tab: at this size a filled pill is most of the bar's height, which reads as
+ * chrome competing with the content rather than as a quiet marker of where you are.
+ *
+ * Icons are vector rather than emoji for the same reason they are tinted at all: emoji
+ * cannot take a colour, so they could not light up.
  */
 export default function TabLayout() {
-  const scheme = useColorScheme();
-  const t = scheme === 'light' ? light : dark;
+  return (
+    <TabBarChromeProvider>
+      <FloatingTabs />
+    </TabBarChromeProvider>
+  );
+}
+
+function FloatingTabs() {
+  const t = useTheme();
   const insets = useSafeAreaInsets();
+  const chrome = useTabBarChrome()!;
+
+  const translateY = chrome.progress.interpolate({
+    inputRange:  [0, 1],
+    // A hairline past the full height, so no edge of the bar survives at the bottom of
+    // the screen once it is away.
+    outputRange: [0, chrome.height + 1],
+  });
 
   return (
     <Tabs
+      // Taking the bar out of the flex flow is what puts the screens underneath it
+      // rather than above it, which is what the translucency needs to be worth having.
+      tabBar={props => (
+        <Animated.View
+          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, transform: [{ translateY }] }}
+        >
+          <BottomTabBar {...props} />
+        </Animated.View>
+      )}
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor:  t.surface,
-          borderTopColor:   t.border,
-          height:           64 + insets.bottom,
-          paddingBottom:    insets.bottom + 6,
-          paddingTop:       6,
+          backgroundColor:   t.surfaceGlass,
+          borderTopColor:    t.border,
+          // Must agree with the height `TabBarChrome` reserves at the end of every
+          // screen; React Navigation reads this number back out of the style.
+          height:            TAB_BAR_HEIGHT + insets.bottom,
+          paddingBottom:     insets.bottom + 2,
+          paddingTop:        2,
           paddingHorizontal: spacing.xs,
         },
-        // The pill. `tabBarItemStyle` is what the active background paints into, so the
-        // radius has to live here rather than on the bar.
-        tabBarItemStyle: {
-          borderRadius:     radius.full,
-          marginHorizontal: 3,
-          paddingVertical:  4,
-        },
-        tabBarActiveBackgroundColor: t.accent,
-        tabBarActiveTintColor:       '#ffffff',
-        tabBarInactiveTintColor:     t.muted,
+        tabBarItemStyle:         { paddingVertical: 0 },
+        tabBarActiveTintColor:   t.accent,
+        tabBarInactiveTintColor: t.muted,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginBottom: 2 },
       }}
     >
@@ -67,6 +92,12 @@ export default function TabLayout() {
         name="conversations"
         options={{ title: 'Talk', tabBarIcon: p => <TabIcon name="chatbubbles" {...p} /> }}
       />
+      {/* Listen sits next to Talk because they are the same skill from opposite ends —
+          one produces Spanish, the other only receives it. */}
+      <Tabs.Screen
+        name="listening"
+        options={{ title: 'Listen', tabBarIcon: p => <TabIcon name="headset" {...p} /> }}
+      />
       <Tabs.Screen
         name="settings"
         options={{ title: 'Settings', tabBarIcon: p => <TabIcon name="settings-sharp" {...p} /> }}
@@ -79,7 +110,7 @@ function TabIcon({ name, color, focused }: {
   name: keyof typeof Ionicons.glyphMap; color: string; focused: boolean;
 }) {
   // Outline when idle, solid when active — a second, non-colour signal for which tab
-  // you are on, which matters on the pill where the label is already white.
+  // you are on, and the one that still works for anyone who cannot see the accent.
   const glyph = (focused ? name : `${name}-outline`) as keyof typeof Ionicons.glyphMap;
-  return <Ionicons name={glyph in Ionicons.glyphMap ? glyph : name} size={21} color={color} />;
+  return <Ionicons name={glyph in Ionicons.glyphMap ? glyph : name} size={23} color={color} />;
 }

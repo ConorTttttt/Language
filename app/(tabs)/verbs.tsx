@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScrollView } from '../../src/components/TabBarChrome';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import { File } from 'expo-file-system';
@@ -95,8 +96,8 @@ export default function VerbsScreen() {
   }, {});
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: t.bg }}>
+      <TabScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <View>
           <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>Verbs</Text>
           <Text style={{ color: t.muted, fontSize: fontSize.sm, marginTop: 2 }}>
@@ -310,7 +311,7 @@ export default function VerbsScreen() {
             Importing merges by id — existing features and forms are updated, new ones added.
           </Text>
         </View>
-      </ScrollView>
+      </TabScrollView>
     </SafeAreaView>
   );
 }

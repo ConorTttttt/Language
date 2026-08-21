@@ -161,7 +161,14 @@ function initAcqSchema(db: SQLite.SQLiteDatabase) {
  * Kept in `acquisition.db` rather than the app's existing settings so this module stays
  * self-contained — nothing here touches `vocab.db` or the original settings screen.
  */
-export type AcqSettingKey = 'skip_speech_tasks';
+export type AcqSettingKey =
+  | 'skip_speech_tasks'
+  /** Listening mode's playback speed and script visibility. Preferences of the learner
+   *  rather than of any one dialogue, so they are stored once and reused everywhere. */
+  | 'listening_rate'
+  | 'listening_script_mode'
+  /** JSON: which device voice the learner picked for each dialogue's characters. */
+  | 'listening_voices';
 
 export function getSetting(key: AcqSettingKey): string | null {
   const r = getAcqDb().getFirstSync('SELECT value FROM acq_settings WHERE key = ?', [key]) as

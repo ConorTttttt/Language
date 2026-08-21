@@ -46,5 +46,32 @@ The app uses the same JSON format as the web app, so all your existing vocabular
 - ✅ Answer breakdown on results screen
 - ✅ Light and dark mode (follows system)
 - ✅ XP, levels, and streak tracking
+- ✅ Listening mode — Spanish dialogues read aloud by the phone, script hidden by default
 - 🚧 Conversation mode (coming soon)
 - 🚧 Audio playback for exercises (coming soon)
+
+## Listening mode
+
+The **Listen** tab plays authored Spanish dialogues through the phone's own text-to-speech
+engine, so no audio files ship with the app and nothing is downloaded.
+
+Each character is cast with a different voice from those the phone has installed. The
+automatic casting deliberately spreads across **regions and genders** — a Madrid waiter
+and a Mexico City customer in the same scene — because two accents are distinguishable
+from the first syllable, and the mix is exposure rather than noise.
+
+Tap a character in the **The Scene** card to hear and change their voice; each option
+plays that character's own opening line, and the choice is remembered per dialogue.
+"Automatic" hands them back to the default casting.
+
+Where the phone has fewer Spanish voices than the dialogue has characters, they share a
+voice and are separated by pitch instead. More voices make this much easier to follow —
+install them under **Android Settings → System → Languages & input → Text-to-speech
+output**.
+
+Playback starts with the transcript hidden — the script is meant as a check after
+listening, not as something to read along with. Reveal it a line at a time by tapping, or
+all at once with the Script control, and tap a revealed line again for its translation.
+
+New dialogues are added to [`src/dialogues.ts`](src/dialogues.ts); the tab and the player
+both read from that one map, so nothing else needs editing.

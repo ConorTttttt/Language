@@ -1,9 +1,25 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ScrollView, Text, View, useColorScheme } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { ThemeProvider, useThemeMode } from '../src/theme';
 
 export default function RootLayout() {
-  const scheme = useColorScheme();
+  return (
+    <ThemeProvider>
+      <AppShell />
+    </ThemeProvider>
+  );
+}
+
+/**
+ * Everything below the theme provider.
+ *
+ * Split out because the status bar has to follow the *resolved* scheme — the user's
+ * choice once the system setting has been folded in — and that is only readable from
+ * inside the provider it is declared next to.
+ */
+function AppShell() {
+  const { scheme } = useThemeMode();
 
   return (
     <>
@@ -13,6 +29,7 @@ export default function RootLayout() {
         <Stack.Screen name="session" />
         <Stack.Screen name="results" />
         <Stack.Screen name="conversation" />
+        <Stack.Screen name="listening-session" />
         <Stack.Screen name="branching" />
         <Stack.Screen name="morphology-session" />
         <Stack.Screen name="morphology-progress" />

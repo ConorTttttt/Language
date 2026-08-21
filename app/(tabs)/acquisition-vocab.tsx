@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScrollView } from '../../src/components/TabBarChrome';
 import { useTheme, spacing, fontSize, radius, elevation, type Theme } from '../../src/theme';
 import {
   getAllConstructions, getComponentStates, getExamples,
@@ -70,8 +71,8 @@ export default function AcquisitionVocabScreen() {
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} keyboardShouldPersistTaps="handled">
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: t.bg }}>
+      <TabScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} keyboardShouldPersistTaps="handled">
         <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>Words</Text>
 
         <TextInput
@@ -197,7 +198,7 @@ export default function AcquisitionVocabScreen() {
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </TabScrollView>
     </SafeAreaView>
   );
 }

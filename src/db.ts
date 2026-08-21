@@ -57,8 +57,41 @@ function initSchema(db: SQLite.SQLiteDatabase) {
       created_at TEXT DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key   TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
     INSERT OR IGNORE INTO profile (id) VALUES (1);
   `);
+}
+
+// ─── App-wide preferences ─────────────────────────────────────────────────────
+
+/**
+ * Preferences that belong to the app rather than to one of its modules.
+ *
+ * The acquisition and conversation modules each keep their own settings table, so that
+ * either can be removed without unpicking anything from the others. What lands here is
+ * the remainder: choices that outlive any single feature and are read from everywhere.
+ */
+export type AppSettingKey =
+  /** 'light' | 'dark' | 'system' — see `theme.tsx`. */
+  | 'theme_mode'
+  /** JSON-encoded `Record<string, Dialogue>` of imported listening exercises — see `dialogues.ts`. */
+  | 'custom_dialogues';
+
+export function getAppSetting(key: AppSettingKey): string | null {
+  const r = getDb().getFirstSync(
+    'SELECT value FROM app_settings WHERE key = ?', [key],
+  ) as { value: string } | null;
+  return r?.value ?? null;
+}
+
+export function setAppSetting(key: AppSettingKey, value: string): void {
+  getDb().runSync(
+    'INSERT OR REPLACE INTO app_settings (key, value) VALUES (?,?)', [key, value],
+  );
 }
 
 export function resetDb() {

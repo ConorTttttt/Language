@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScrollView } from '../../src/components/TabBarChrome';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme, spacing, fontSize, radius, elevation, type Theme } from '../../src/theme';
 import {
@@ -75,8 +76,8 @@ export default function HomeScreen() {
   const progressPct = tracked > 0 ? Math.round((learned / tracked) * 100) : 0;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: t.bg }}>
+      <TabScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         {/* ── Masthead ────────────────────────────────────────────── */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>
@@ -316,7 +317,7 @@ export default function HomeScreen() {
             ))}
           </View>
         )}
-      </ScrollView>
+      </TabScrollView>
     </SafeAreaView>
   );
 }

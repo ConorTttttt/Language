@@ -1,6 +1,7 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScrollView } from '../../src/components/TabBarChrome';
 import { useTheme, spacing, fontSize, radius, elevation } from '../../src/theme';
 import { listScenarios, type Scenario } from '../../src/conversationPrompt';
 
@@ -26,8 +27,8 @@ export default function ConversationsScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: t.bg }}>
+      <TabScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
         <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>Talk</Text>
         <Text style={{ color: t.muted, fontSize: fontSize.sm, marginTop: -8 }}>Real-world speaking practice</Text>
 
@@ -67,7 +68,7 @@ export default function ConversationsScreen() {
             </View>
           </TouchableOpacity>
         ))}
-      </ScrollView>
+      </TabScrollView>
     </SafeAreaView>
   );
 }

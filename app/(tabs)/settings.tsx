@@ -1,13 +1,20 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Switch, Alert, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Switch, Alert, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { TabScrollView } from '../../src/components/TabBarChrome';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { writeVocabExport, type ExportMode } from '../../src/export';
-import { useTheme, spacing, fontSize, radius, elevation } from '../../src/theme';
+import {
+  useTheme, useThemeMode, THEME_MODES, spacing, fontSize, radius, elevation, type ThemeMode,
+} from '../../src/theme';
 import { importVocabBatch, getAllEntries } from '../../src/vocab';
 import type { ImportEntry, ImportStats } from '../../src/vocab';
+import {
+  importDialogueBatch, customDialogueCount, removeCustomDialogues,
+} from '../../src/dialogues';
+import type { DialogueImportStats } from '../../src/dialogues';
 import { llmAvailable, LLM_UNAVAILABLE_MESSAGE } from '../../src/llm';
 import {
   getInstalledModel, installModelFromPicker, removeInstalledModel,
@@ -16,10 +23,14 @@ import {
 
 export default function SettingsScreen() {
   const t = useTheme();
+  const { mode: themeMode, scheme, setMode: setThemeMode } = useThemeMode();
   const [lenient,      setLenient]      = useState(true);
   const [phraseMC,     setPhraseMC]     = useState(true);
   const [importing,    setImporting]    = useState(false);
   const [lastImport,   setLastImport]   = useState<ImportStats | null>(null);
+  const [importingDlg, setImportingDlg] = useState(false);
+  const [lastDlgImport, setLastDlgImport] = useState<DialogueImportStats | null>(null);
+  const [dlgCount,     setDlgCount]     = useState(() => customDialogueCount());
   const [exportMode,   setExportMode]   = useState<ExportMode>('full');
   const [exporting,    setExporting]    = useState(false);
   const [lastExport,   setLastExport]   = useState<{ count: number; name: string } | null>(null);
@@ -60,6 +71,56 @@ export default function SettingsScreen() {
     } finally {
       setImporting(false);
     }
+  };
+
+  const importDialoguesFromFile = async () => {
+    try {
+      setImportingDlg(true);
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/json',
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled) { setImportingDlg(false); return; }
+
+      const file    = result.assets[0]!;
+      const content = await new File(file.uri).text();
+      const parsed  = JSON.parse(content) as unknown;
+      const entries = Array.isArray(parsed) ? parsed : [parsed];
+
+      const stats = importDialogueBatch(entries);
+      setLastDlgImport(stats);
+      setDlgCount(customDialogueCount());
+      Alert.alert(
+        'Import Complete',
+        [
+          `${stats.imported} new exercises added.`,
+          `${stats.updated} existing exercises updated.`,
+          `${stats.unchanged} already up to date.`,
+          ...(stats.reserved > 0 ? [`${stats.reserved} skipped — id already used by a built-in exercise.`] : []),
+          ...(stats.skipped > 0 ? [`${stats.skipped} skipped — missing or malformed fields.`] : []),
+        ].join('\n'),
+        [{ text: 'OK' }]
+      );
+    } catch (e: unknown) {
+      Alert.alert('Import Failed', e instanceof Error ? e.message : 'Unknown error');
+    } finally {
+      setImportingDlg(false);
+    }
+  };
+
+  const clearDialogues = () => {
+    Alert.alert(
+      'Remove imported exercises?',
+      `This deletes all ${dlgCount} imported listening exercises. Built-in exercises are untouched.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove', style: 'destructive',
+          onPress: () => { removeCustomDialogues(); setDlgCount(0); setLastDlgImport(null); },
+        },
+      ],
+    );
   };
 
   const exportVocab = async () => {
@@ -145,10 +206,35 @@ export default function SettingsScreen() {
   const styles = makeStyles(t);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: t.bg }}>
+      <TabScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
 
         <Text style={{ color: t.text, fontSize: fontSize.xxl, fontWeight: '900', letterSpacing: -0.5 }}>Settings</Text>
+
+        {/* Appearance */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>APPEARANCE</Text>
+
+          {THEME_MODES.map(m => (
+            <TouchableOpacity
+              key={m}
+              style={[styles.row, themeMode === m && { borderColor: t.accent, backgroundColor: t.accentSoft }]}
+              onPress={() => setThemeMode(m)}
+            >
+              <Text style={{ color: themeMode === m ? t.accent : t.muted, fontSize: fontSize.lg, marginRight: spacing.sm }}>
+                {themeMode === m ? '◉' : '○'}
+              </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: themeMode === m ? t.accent : t.text, fontWeight: '700', fontSize: fontSize.md }}>
+                  {THEME_LABELS[m].label}
+                </Text>
+                <Text style={{ color: t.muted, fontSize: fontSize.sm }}>
+                  {m === 'system' ? `${THEME_LABELS[m].desc} — currently ${scheme}` : THEME_LABELS[m].desc}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
 
         {/* Vocabulary Import */}
         <View style={styles.section}>
@@ -181,6 +267,45 @@ export default function SettingsScreen() {
             <Text style={{ color: t.text, flex: 1, fontWeight: '600', fontSize: fontSize.md }}>📊 View database stats</Text>
             <Text style={{ color: t.muted }}>→</Text>
           </TouchableOpacity>
+        </View>
+
+        {/* Listening Exercise Import */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>LISTENING EXERCISES</Text>
+
+          <TouchableOpacity style={styles.importBtn} onPress={importDialoguesFromFile} disabled={importingDlg}>
+            <Text style={{ fontSize: 28 }}>🎧</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: fontSize.md }}>
+                {importingDlg ? 'Importing…' : 'Import Listening Exercises'}
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: fontSize.sm }}>
+                Pick a JSON file with one or more dialogues
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {lastDlgImport && (
+            <View style={{ backgroundColor: t.greenSoft, borderRadius: radius.md, padding: spacing.md, borderWidth: 1, borderColor: t.green }}>
+              <Text style={{ color: t.green, fontWeight: '700' }}>
+                ✅ Last import: {lastDlgImport.imported} added, {lastDlgImport.updated} updated
+              </Text>
+              <Text style={{ color: t.green, fontSize: fontSize.sm }}>
+                {lastDlgImport.unchanged} unchanged
+                {lastDlgImport.reserved > 0 ? `, ${lastDlgImport.reserved} reserved` : ''}
+                {lastDlgImport.skipped > 0 ? `, ${lastDlgImport.skipped} skipped` : ''}
+              </Text>
+            </View>
+          )}
+
+          {dlgCount > 0 && (
+            <TouchableOpacity style={styles.row} onPress={clearDialogues}>
+              <Text style={{ color: t.text, flex: 1, fontWeight: '600', fontSize: fontSize.md }}>
+                🗑️ Remove {dlgCount} imported exercise{dlgCount === 1 ? '' : 's'}
+              </Text>
+              <Text style={{ color: t.muted }}>→</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Vocabulary Export */}
@@ -312,10 +437,16 @@ export default function SettingsScreen() {
           </Text>
         </View>
 
-      </ScrollView>
+      </TabScrollView>
     </SafeAreaView>
   );
 }
+
+const THEME_LABELS: Record<ThemeMode, { label: string; desc: string }> = {
+  system: { label: 'System', desc: "Follows the phone's own setting" },
+  light:  { label: 'Light',  desc: 'Always light, whatever the phone is set to' },
+  dark:   { label: 'Dark',   desc: 'Always dark, whatever the phone is set to' },
+};
 
 function makeStyles(t: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
